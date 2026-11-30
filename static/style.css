@@ -16,12 +16,7 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; opa
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 button:focus-visible, input:focus-visible + span, summary:focus-visible { outline: 3px solid #bb4a36; outline-offset: 4px; }
-.topbar { position: relative; max-width: 1280px; margin: auto; padding: 18px clamp(16px, 5vw, 56px); display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #efd5a029; }
-.brand { display: flex; align-items: center; gap: 8px; font: italic 700 clamp(16px, 3vw, 23px)/1 var(--serif); }
-.brand svg { width: 25px; height: 25px; }
-.edition, .eyebrow, .calendar-foot { font-size: .7rem; font-weight: 850; letter-spacing: .17em; }
-.edition { white-space: nowrap; }
-.edition span { color: var(--gold); margin: 0 .2em; }
+.eyebrow, .calendar-foot { font-size: .7rem; font-weight: 850; letter-spacing: .17em; }
 main { position: relative; max-width: 1060px; margin: 0 auto; padding: 0 clamp(12px, 4vw, 40px) 38px; }
 .hero { position: relative; overflow: hidden; text-align: center; padding: clamp(30px, 5vw, 62px) 0 clamp(28px, 5vw, 51px); }
 .hero .eyebrow { position: relative; z-index: 1; margin: 0 0 12px; color: #ffe2a1; }
@@ -167,7 +162,6 @@ details p { margin: 0 10px 10px; line-height: 1.45; }
   .calendar-head { gap: 8px; }
   .progress-box { min-width: 115px; text-align: left; }
   .hero-art { opacity: .55; }
-  .edition { font-size: .57rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
