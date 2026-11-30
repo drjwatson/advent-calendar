@@ -16,9 +16,9 @@ Stop the app with `docker compose down`. The Docker volume keeps your progress a
 
 ## Play
 
-1. Pick the next available door, then set your maximum time (30 minutes, 1 hour, or 2 hours), budget, and energy. Budget levels are relative; no prices are assumed. Shorter, cheaper, or calmer activities can still come up.
+1. Pick the next available door, then choose a time range (up to 30, 31–60, or 61–120 minutes), budget, and energy. Cards must match all three choices. Budget levels are relative; no prices are assumed. If no cards match, change your choices before previewing.
 2. Preview the winter clue, estimated time, energy, budget, and whether supplies are needed. The door stays sealed, and you can return to the saved preview later.
-3. Reroll up to three times under the same limits or lock in the plan. Rerolls won’t show the same activity twice on a given day. The app prefers activities that aren’t currently showing on another door, but tight limits can make repeats across days necessary.
+3. Reroll up to three times from the remaining matching cards or lock in the plan. Rerolls won’t show the same activity twice on a given day. The app prefers activities that aren’t currently showing on another door, but small pools can make repeats across days necessary.
 4. Lock it in to punch out the perforated cardboard door and reveal the activity title, instructions, and exact supplies. The animation is skipped when reduced motion is enabled. The grown-up mission and Callie’s mission stay folded until someone opens them.
 
 There are 100 activities in `activities.json`, designed for a teen and parents, with optional ways for a younger sibling to join. Most are free or use everyday supplies. Medium and high budgets also include store challenges and event ideas; check travel time, availability, and the total cost before heading out. To change the deck, edit that file and rebuild. Saved doors reference activity IDs, so editing a card also changes what existing doors assigned to that ID display. Docker saves progress as `progress.json` inside the `advent-progress` volume, not in Git. Use one running server per data volume.

@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent
 LEVELS = ('low', 'medium', 'high')
 BUDGETS = ('free', *LEVELS)
+TIME_FLOORS = {30: 0, 60: 30, 120: 60}
 MAX_REROLLS = 3
 LAST_DAY = 25
 ASSETS = {'/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
@@ -47,11 +48,23 @@ class Calendar:
             finally:
                 temporary.unlink(missing_ok=True)
 
+    @staticmethod
+    def fits(activity, filters):
+        minutes = filters['minutes']
+        return (TIME_FLOORS[minutes] < activity['minutes'] <= minutes
+                and activity['energy'] == filters['energy'] and activity['budget'] == filters['budget'])
+
     def matching(self, filters, excluded=()):
         return [a for a in self.activities.values()
-                if a['id'] not in excluded and a['minutes'] <= filters['minutes']
-                and LEVELS.index(a['energy']) <= LEVELS.index(filters['energy'])
-                and BUDGETS.index(a['budget']) <= BUDGETS.index(filters['budget'])]
+                if a['id'] not in excluded and self.fits(a, filters)]
+
+    def valid_entry(self, entry):
+        return entry['locked'] or self.fits(self.activities[entry['seen'][-1]], entry['filters'])
+
+    def availability(self):
+        return {str(minutes): {budget: {energy: len(self.matching(
+            {'minutes': minutes, 'budget': budget, 'energy': energy})) for energy in LEVELS}
+            for budget in BUDGETS} for minutes in TIME_FLOORS}
 
     def public(self, entry):
         activity = self.activities[entry['seen'][-1]]
@@ -69,7 +82,7 @@ class Calendar:
             state = self.read()
             next_day = self.next_day(state)
             return {day: self.public(entry) for day, entry in state.items()
-                    if entry['locked'] or int(day) == next_day}
+                    if (entry['locked'] or int(day) == next_day) and self.valid_entry(entry)}
 
     @staticmethod
     def next_day(state):
@@ -84,14 +97,14 @@ class Calendar:
             if not (entry and entry['locked']) and int(day) != next_day:
                 raise Problem(409, f'Lock in December {next_day} before opening later doors.')
             if action == 'open':
-                if entry:
+                if entry and self.valid_entry(entry):
                     return self.public(entry)
-                if (type(body.get('minutes')) is not int or body['minutes'] not in (30, 60, 120)
+                if (type(body.get('minutes')) is not int or body['minutes'] not in TIME_FLOORS
                         or body.get('energy') not in LEVELS or body.get('budget') not in BUDGETS):
                     raise Problem(400, 'Choose a time, budget, and energy limit first.')
                 filters = {k: body[k] for k in ('minutes', 'energy', 'budget')}
                 entry = {'filters': filters, 'seen': [], 'locked': False}
-            elif not entry:
+            elif not entry or not self.valid_entry(entry):
                 raise Problem(409, 'Preview an activity for this door first.')
             elif action == 'reroll' and (entry['locked'] or len(entry['seen']) > MAX_REROLLS):
                 raise Problem(409, 'This door cannot be rerolled.')
@@ -105,7 +118,8 @@ class Calendar:
             if action in ('open', 'reroll'):
                 options = self.matching(entry['filters'], entry['seen'])
                 if not options:
-                    raise Problem(409, 'No other activities fit these limits.')
+                    raise Problem(409, 'No activities match that combination.' if action == 'open'
+                                  else 'No other activities match your choices.')
                 used = {other['seen'][-1] for other in state.values()}
                 unused = [a for a in options if a['id'] not in used]
                 entry['seen'].append(random.choice(unused or options)['id'])
@@ -136,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, KeyError):
                 self.log_error('Unable to read calendar progress')
                 self.respond(500, {'error': 'Could not read your saved doors. Try again in a moment.'})
+        elif path == '/api/availability':
+            self.respond(200, self.server.calendar.availability())
         elif path in ASSETS:
             name, kind = ASSETS[path]
             self.send_data(200, (ROOT / 'static' / name).read_bytes(), kind)

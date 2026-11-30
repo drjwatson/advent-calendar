@@ -10,6 +10,7 @@ const icons = ['tree', 'gift', 'mitten', 'flake', 'cocoa', 'candy', 'ornament', 
 const themes = ['pine', 'berry', 'peach', 'gold', 'mint', 'plum'];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let days = {};
+let availability = {};
 let selected;
 let busy = false;
 
@@ -100,21 +101,31 @@ function renderSetup() {
     <p class="dialog-lede">Choose what fits December ${selected} to get a clue. The door stays sealed until you lock in a plan.</p>
     <form id="setup">
       ${choices('minutes', 'How much time?', [
-        ['30', durationLabel(30), 'hourglass', 'mint'], ['60', durationLabel(60), 'clock', 'peach'],
-        ['120', durationLabel(120), 'ornament', 'plum'],
+        ['30', 'Up to 30 min', 'hourglass', 'mint'], ['60', '31–60 min', 'clock', 'peach'],
+        ['120', '61–120 min', 'ornament', 'plum'],
       ], '60')}
-      ${choices('budget', 'Budget limit', [
+      ${choices('budget', 'Budget', [
         ['free', 'Free', 'star', 'gold'], ['low', 'Low', 'candy', 'peach'],
         ['medium', 'Medium', 'ornament', 'mint'], ['high', 'High', 'gift', 'berry'],
       ], 'medium')}
-      ${choices('energy', 'Energy limit', [
+      ${choices('energy', 'Energy', [
         ['low', 'Low', 'cocoa', 'peach'], ['medium', 'Medium', 'mitten', 'mint'],
         ['high', 'High', 'sled', 'plum'],
-      ], 'high')}
-      <p class="small-note">These are maximums. A quicker, cheaper, or calmer activity can still be picked.</p>
+      ], 'medium')}
+      <p class="small-note" id="match-note" role="status"></p>
       <button class="primary full-width" type="submit">✦ &nbsp; Preview activity</button>
     </form>`;
-  $('#setup').addEventListener('submit', (event) => {
+  const form = $('#setup');
+  function updateMatches() {
+    const {minutes, budget, energy} = Object.fromEntries(new FormData(form));
+    const count = availability[minutes]?.[budget]?.[energy] ?? 0;
+    form.querySelector('button[type="submit"]').disabled = count === 0;
+    $('#match-note').textContent = count ? `${count} ${count === 1 ? 'card matches' : 'cards match'} your choices.` :
+      'No cards match all three choices. Try changing the time, budget, or energy.';
+  }
+  form.addEventListener('change', updateMatches);
+  updateMatches();
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     act('open', {...values, minutes: Number(values.minutes)});
@@ -156,7 +167,7 @@ function renderActivity(entry) {
         <p class="decision-note">Lock it in to punch out the door and reveal the plan. No rerolls after that!</p>
         <div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}><span aria-hidden="true">↻</span> Reroll (${rerollsLeft} left)</button>
         <button id="lock" class="primary" type="button">${svg('star')} Lock it in</button></div>
-        ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other activities fit these limits.' : 'You’ve used all three rerolls.'}</p>` : ''}
+        ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other cards match your choices.' : 'You’ve used all three rerolls.'}</p>` : ''}
       </div></section>`;
     $('#reroll').addEventListener('click', () => act('reroll', {rerollsLeft}));
     $('#lock').addEventListener('click', () => act('lock', {rerollsLeft}));
@@ -290,7 +301,7 @@ async function load() {
   $('#retry').hidden = true;
   status.textContent = 'Loading the calendar…';
   try {
-    days = await api('/api/days');
+    [days, availability] = await Promise.all([api('/api/days'), api('/api/availability')]);
     makeBoard();
     renderBoard();
     status.hidden = true;

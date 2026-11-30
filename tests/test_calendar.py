@@ -108,7 +108,7 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(self.call('/api/days')['2'], calendar.public(saved))
 
     def test_full_deck_does_not_repeat_when_alternatives_exist(self):
-        filters = {'minutes': 60, 'budget': 'high', 'energy': 'high'}
+        filters = self.filters
         entries = []
         for day in range(1, 26):
             entries.append(self.call(f'/api/days/{day}/open', filters))
@@ -125,11 +125,38 @@ class CalendarTest(unittest.TestCase):
         long_pool = [a for a in full_pool if a['id'] not in short_ids]
         self.assertTrue(any(a['minutes'] == 120 and a['budget'] == 'medium' for a in long_pool))
         self.assertTrue(all(60 < a['minutes'] <= 120 for a in long_pool))
-        self.assertTrue(all(a['budget'] != 'high' and a['energy'] != 'high' for a in full_pool))
+        self.assertTrue(all(a['budget'] == 'medium' and a['energy'] == 'medium' for a in full_pool))
         self.assertTrue(any(a['budget'] == 'high' and a['minutes'] == 120 for a in calendar.matching(
             {'minutes': 120, 'budget': 'high', 'energy': 'high'})))
         self.call('/api/days/1/lock', {'rerollsLeft': 3})
         self.assert_error(400, '/api/days/2/open', {**filters, 'minutes': 121})
+
+    def test_matching_choices_on_preview_and_reroll_without_fallback(self):
+        availability = self.call('/api/availability')
+        self.assertEqual(sum(n for times in availability.values() for budgets in times.values()
+                             for n in budgets.values()), 100)
+        self.assertEqual(availability['30']['high']['high'], 0)
+        self.assert_error(409, '/api/days/1/open', {'minutes': 30, 'budget': 'high', 'energy': 'high'})
+        self.assertEqual(self.call('/api/days'), {})
+        filters = {'minutes': 120, 'budget': 'high', 'energy': 'medium'}
+        entry = self.call('/api/days/1/open', filters)
+        for left in (3, 2, 1, 0):
+            preview = entry['preview']
+            self.assertTrue(60 < preview['minutes'] <= 120)
+            self.assertEqual((preview['budget'], preview['energy']), ('high', 'medium'))
+            if left:
+                entry = self.call('/api/days/1/reroll', {'rerollsLeft': left})
+
+    def test_legacy_mismatched_preview_returns_to_setup(self):
+        calendar = self.server.calendar
+        activity_id = calendar.matching(self.filters)[0]['id']
+        filters = {'minutes': 120, 'budget': 'high', 'energy': 'medium'}
+        saved = {'filters': filters, 'seen': [activity_id], 'locked': False}
+        calendar.write({'1': saved, '2': {**saved, 'locked': True}})
+        self.assertNotIn('1', self.call('/api/days'))
+        self.assertEqual(self.call('/api/days')['2']['activity']['id'], activity_id)
+        self.assert_error(409, '/api/days/1/lock', {'rerollsLeft': 3})
+        self.assertEqual(self.call('/api/days/1/open', filters)['preview']['budget'], 'high')
 
     def test_activity_catalog(self):
         catalog = self.server.calendar.activities
