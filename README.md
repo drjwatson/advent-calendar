@@ -1,6 +1,6 @@
 # The Merry Little Countdown
 
-A local family advent calendar covering December 1–25, 2026. All doors are available for planning ahead; the calendar highlights the current date during those 25 days using your browser’s local time.
+A local family advent calendar covering December 1–25, 2026. Start with December 1, then lock in each plan to unlock the next door. There is no date-based wait; the calendar highlights the current date during those 25 days using your browser’s local time.
 
 ## Run with Docker
 
@@ -16,7 +16,7 @@ Stop the app with `docker compose down`. The Docker volume keeps your progress a
 
 ## Play
 
-1. Pick a door, then set your maximum time (30 minutes, 1 hour, or 2 hours), budget, and energy. Budget levels are relative; no prices are assumed. Shorter, cheaper, or calmer activities can still come up.
+1. Pick the next available door, then set your maximum time (30 minutes, 1 hour, or 2 hours), budget, and energy. Budget levels are relative; no prices are assumed. Shorter, cheaper, or calmer activities can still come up.
 2. Preview the winter clue, estimated time, energy, budget, and whether supplies are needed. The door stays sealed, and you can return to the saved preview later.
 3. Reroll up to three times under the same limits or lock in the plan. Rerolls won’t show the same activity twice on a given day. The app prefers activities that aren’t currently showing on another door, but tight limits can make repeats across days necessary.
 4. Lock it in to punch out the perforated cardboard door and reveal the activity title, instructions, and exact supplies. The animation is skipped when reduced motion is enabled. The grown-up mission and Callie’s mission stay folded until someone opens them.

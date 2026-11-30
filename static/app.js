@@ -57,21 +57,33 @@ function makeBoard() {
   }
 }
 
+function nextDay() {
+  for (let day = 1; day <= 25; day++) {
+    if (!days[day]?.locked) return day;
+  }
+  return null;
+}
+
 function renderBoard() {
   let locked = 0;
+  const next = nextDay();
   for (let day = 1; day <= 25; day++) {
     const entry = days[day];
     const button = $(`#day-${day}`);
     const isLocked = Boolean(entry?.locked);
     if (isLocked) locked++;
-    const state = isLocked ? 'Plan locked' : day === today ? 'Today' : entry ? 'Preview ready' : day === 25 ? 'Christmas Day' : '';
+    const unavailable = !isLocked && day !== next;
+    const state = isLocked ? 'Plan locked' : unavailable ? 'Sealed' : entry ? 'Preview ready' : 'Up next';
+    button.disabled = unavailable;
     button.classList.toggle('opened', isLocked);
     button.classList.toggle('locked', isLocked);
     button.querySelector('.door-status').textContent = state;
-    button.setAttribute('aria-label', `December ${day}${state ? `, ${state}` : ', unopened'}`);
+    button.setAttribute('aria-label', unavailable ? `December ${day}, sealed until earlier plans are locked in` : `December ${day}, ${state}`);
   }
   $('#progress').value = locked;
   $('#progress-label').textContent = `${locked} / 25 plans locked in`;
+  $('#sequence-note').textContent = next === null ? 'All 25 plans are locked in!' :
+    `December ${next} is up next. Lock in each plan to unlock the following door.`;
 }
 
 function choices(name, legend, values, defaultValue) {
@@ -169,7 +181,7 @@ function renderActivity(entry) {
 }
 
 function showDay(day) {
-  if (busy) return;
+  if (busy || (!days[day]?.locked && day !== nextDay())) return;
   selected = day;
   error.hidden = true;
   if (days[day]) renderActivity(days[day]);

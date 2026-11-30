@@ -35,8 +35,11 @@ progress::-webkit-progress-value { background: #1b6b53; }
 progress::-moz-progress-bar { background: #1b6b53; }
 .doors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 1.2vw, 13px); }
 .door { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 1.19; display: block; width: 100%; padding: 0; border: 1px solid #402d3170; border-radius: 11px; background: #232e2b; box-shadow: 0 3px 0 #5a432353; text-align: left; transition: transform .2s, box-shadow .2s; }
-.door:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #5a43234d; z-index: 1; }
-.door:active { transform: translateY(2px); }
+.door:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 6px 0 #5a43234d; z-index: 1; }
+.door:active:not(:disabled) { transform: translateY(2px); }
+.door:disabled { opacity: .72; }
+.sequence-note { margin: 0 3px 14px; color: #5a4636; font-size: .85rem; font-weight: 750; }
+.sequence-note:empty { display: none; }
 .door[aria-current="date"] { outline: 3px solid #80382e; outline-offset: 2px; }
 .pine { --paper: #26624f; --paper-light: #338469; --print: #fff0c7; }
 .berry { --paper: #b84249; --paper-light: #e06b68; --print: #fff3d8; }

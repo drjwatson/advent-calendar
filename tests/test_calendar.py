@@ -71,20 +71,48 @@ class CalendarTest(unittest.TestCase):
 
     def test_invalid_requests_and_reroll_after_early_lock(self):
         self.assert_error(404, '/api/days/26/open', self.filters)
-        self.assert_error(400, '/api/days/25/open', {**self.filters, 'minutes': 45})
-        self.assert_error(409, '/api/days/25/lock', {})
-        entry = self.call('/api/days/25/open', self.filters)
+        path = '/api/days/1/'
+        self.assert_error(400, path + 'open', {**self.filters, 'minutes': 45})
+        self.assert_error(409, path + 'lock', {})
+        entry = self.call(path + 'open', self.filters)
         previous = {'rerollsLeft': entry['rerollsLeft']}
-        entry = self.call('/api/days/25/reroll', previous)
-        self.assert_error(409, '/api/days/25/lock', previous)
-        self.assert_error(409, '/api/days/25/reroll', previous)
+        entry = self.call(path + 'reroll', previous)
+        self.assert_error(409, path + 'lock', previous)
+        self.assert_error(409, path + 'reroll', previous)
         current = {'rerollsLeft': entry['rerollsLeft']}
-        self.assertTrue(self.call('/api/days/25/lock', current)['locked'])
-        self.assert_error(409, '/api/days/25/reroll', current)
+        self.assertTrue(self.call(path + 'lock', current)['locked'])
+        self.assert_error(409, path + 'reroll', current)
+
+    def test_doors_unlock_in_order_only_after_locking(self):
+        self.assert_error(409, '/api/days/2/open', self.filters)
+        self.assertEqual(self.call('/api/days'), {})
+        self.call('/api/days/1/open', self.filters)
+        preview = self.call('/api/days/1/reroll', {'rerollsLeft': 3})
+        self.assert_error(409, '/api/days/2/open', self.filters)
+        first = self.call('/api/days/1/lock', {'rerollsLeft': preview['rerollsLeft']})
+        self.assert_error(409, '/api/days/3/open', self.filters)
+        self.assert_preview_only(self.call('/api/days/2/open', self.filters))
+        self.assertEqual(self.call('/api/days/1/open', self.filters), first)
+
+    def test_existing_later_preview_waits_for_earlier_plans(self):
+        calendar = self.server.calendar
+        activity_id = calendar.matching(self.filters)[0]['id']
+        saved = {'filters': self.filters, 'seen': [activity_id], 'locked': False}
+        calendar.write({'2': saved, '3': {**saved, 'locked': True}})
+        self.assertNotIn('2', self.call('/api/days'))
+        self.assertTrue(self.call('/api/days')['3']['locked'])
+        self.assert_error(409, '/api/days/2/lock', {'rerollsLeft': 3})
+        self.assert_error(409, '/api/days/2/reroll', {'rerollsLeft': 3})
+        self.call('/api/days/1/open', self.filters)
+        self.call('/api/days/1/lock', {'rerollsLeft': 3})
+        self.assertEqual(self.call('/api/days')['2'], calendar.public(saved))
 
     def test_full_deck_does_not_repeat_when_alternatives_exist(self):
         filters = {'minutes': 60, 'budget': 'high', 'energy': 'high'}
-        entries = [self.call(f'/api/days/{day}/open', filters) for day in range(1, 26)]
+        entries = []
+        for day in range(1, 26):
+            entries.append(self.call(f'/api/days/{day}/open', filters))
+            self.call(f'/api/days/{day}/lock', {'rerollsLeft': 3})
         self.assertEqual(len({entry['preview']['hint'] for entry in entries}), 25)
 
     def test_two_hour_limit_includes_long_activities_and_preserves_other_limits(self):
@@ -100,6 +128,7 @@ class CalendarTest(unittest.TestCase):
         self.assertTrue(all(a['budget'] != 'high' and a['energy'] != 'high' for a in full_pool))
         self.assertTrue(any(a['budget'] == 'high' and a['minutes'] == 120 for a in calendar.matching(
             {'minutes': 120, 'budget': 'high', 'energy': 'high'})))
+        self.call('/api/days/1/lock', {'rerollsLeft': 3})
         self.assert_error(400, '/api/days/2/open', {**filters, 'minutes': 121})
 
     def test_activity_catalog(self):

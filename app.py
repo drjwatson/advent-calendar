@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 LEVELS = ('low', 'medium', 'high')
 BUDGETS = ('free', *LEVELS)
 MAX_REROLLS = 3
+LAST_DAY = 25
 ASSETS = {'/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
           '/app.js': ('app.js', 'text/javascript'), '/icons.svg': ('icons.svg', 'image/svg+xml')}
 
@@ -65,12 +66,23 @@ class Calendar:
 
     def snapshot(self):
         with self.lock:
-            return {day: self.public(entry) for day, entry in self.read().items()}
+            state = self.read()
+            next_day = self.next_day(state)
+            return {day: self.public(entry) for day, entry in state.items()
+                    if entry['locked'] or int(day) == next_day}
+
+    @staticmethod
+    def next_day(state):
+        return next((day for day in range(1, LAST_DAY + 1)
+                     if not state.get(str(day), {}).get('locked')), None)
 
     def act(self, day, action, body):
         with self.lock:
             state = self.read()
             entry = state.get(day)
+            next_day = self.next_day(state)
+            if not (entry and entry['locked']) and int(day) != next_day:
+                raise Problem(409, f'Lock in December {next_day} before opening later doors.')
             if action == 'open':
                 if entry:
                     return self.public(entry)
