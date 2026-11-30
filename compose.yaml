@@ -1,0 +1,11 @@
+services:
+  advent:
+    build: .
+    ports:
+      - "127.0.0.1:${ADVENT_PORT:-8765}:8080"
+    volumes:
+      - advent-progress:/data
+    restart: unless-stopped
+
+volumes:
+  advent-progress:

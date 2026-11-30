@@ -1,0 +1,38 @@
+# The Merry Little Countdown
+
+A local family advent calendar covering December 1–25, 2026. All doors are available for planning ahead; the calendar highlights the current date during those 25 days using your browser’s local time.
+
+## Run with Docker
+
+From this project directory:
+
+```sh
+docker compose up --build -d
+```
+
+Open `http://localhost:8765` in your browser. The app listens only on the host’s loopback interface. To choose another port, set `ADVENT_PORT` in your shell or in a local `.env` file (for example, `ADVENT_PORT=8766`).
+
+Stop the app with `docker compose down`. The Docker volume keeps your progress across stops, restarts, and rebuilds. **`docker compose down -v` deletes all opened doors and locked plans.**
+
+## Play
+
+1. Pick a door, then set your maximum time, budget, and energy. Budget levels are relative; no prices are assumed.
+2. Punch out the door to see the clue, estimated effort, activity, and supplies. The grown-up mission and Callie’s mission stay folded until someone opens them.
+3. Reroll up to three times under the same limits or lock in the plan. Rerolls won’t show the same activity twice on a given day. The app prefers activities that aren’t currently showing on another door, but tight limits can make repeats across days necessary.
+
+There are 35 activities in `activities.json`. To change the deck, edit that file and rebuild; keep existing activity IDs if you want to preserve saved doors. Docker saves progress as `progress.json` inside the `advent-progress` volume, not in Git. Use one running server per data volume.
+
+## Run and test without Docker
+
+Requires Python 3.10 or newer. No dependencies to install.
+
+```sh
+PORT=8765 python3 app.py
+python3 -m unittest discover -s tests -v
+```
+
+When run directly, progress is stored in the project’s ignored `data/` directory unless you set `ADVENT_DATA_DIR`.
+
+## GitHub
+
+Create an empty **private** repository named `advent-calendar` in your `drjwatson` account. Verify that `git remote -v` points to it, then run `git push -u origin main` when you’re ready. The family names are in the app, so keep the repository private if you want those details to stay private.
