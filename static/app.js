@@ -20,6 +20,8 @@ const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const dayNumber = (day) => String(day).padStart(2, '0');
+const sentenceCase = (value) => value.charAt(0).toUpperCase() + value.slice(1);
+const durationLabel = (minutes) => minutes === 60 ? '1 hour' : `${minutes} minutes`;
 
 async function api(path, body) {
   const options = body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {};
@@ -73,11 +75,11 @@ function choices(name, legend, values, defaultValue) {
 }
 
 function renderSetup() {
-  $('#door-tag').textContent = `✦  DECEMBER ${dayNumber(selected)}  /  SEALED`;
+  $('#door-tag').textContent = `✦  December ${dayNumber(selected)}  /  Sealed`;
   content.innerHTML = `<h2 id="dialog-title" tabindex="-1">Set the scene.</h2>
     <p class="dialog-lede">Choose what fits your day, then punch out the door for a surprise.</p>
     <form id="setup">
-      ${choices('minutes', 'How much time?', [['30', '30 minutes'], ['60', '1 hour']], '60')}
+      ${choices('minutes', 'How much time?', [['30', durationLabel(30)], ['60', durationLabel(60)]], '60')}
       ${choices('budget', 'Budget limit', [['free', 'Free'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'medium')}
       ${choices('energy', 'Energy limit', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'high')}
       <p class="small-note">These are maximums. A quicker, cheaper, or calmer activity can still be picked.</p>
@@ -92,10 +94,11 @@ function renderSetup() {
 
 function renderActivity(entry) {
   const {preview, activity, locked, rerollsLeft, hasAlternatives} = entry;
-  $('#door-tag').textContent = `✦  DECEMBER ${dayNumber(selected)}  /  ${locked ? 'PLAN LOCKED' : 'PREVIEW'}`;
-  const clue = `<section class="preview" aria-label="Activity preview"><p class="eyebrow">THE WINTER CLUE</p>
+  $('#door-tag').textContent = `✦  December ${dayNumber(selected)}  /  ${locked ? 'Plan locked' : 'Preview'}`;
+  const clue = `<section class="preview" aria-label="Activity preview"><p class="eyebrow">The winter clue</p>
       <p class="clue">${escapeHTML(preview.hint)}</p><ul class="chips">
-        <li>${preview.minutes} min</li><li>${escapeHTML(preview.energy)} energy</li><li>${escapeHTML(preview.budget)}${preview.budget === 'free' ? '' : ' budget'}</li>
+        <li>${durationLabel(preview.minutes)}</li><li>${escapeHTML(sentenceCase(preview.energy))} energy</li>
+        <li>${escapeHTML(sentenceCase(preview.budget))}${preview.budget === 'free' ? '' : ' budget'}</li>
         <li>${preview.needsSupplies ? 'Supplies needed' : 'No supplies'}</li>
       </ul></section>`;
   if (!locked) {
@@ -114,7 +117,7 @@ function renderActivity(entry) {
     <p class="dialog-lede">${escapeHTML(a.description)}</p>
     <section class="supplies" aria-labelledby="supplies-title"><h3 id="supplies-title">What you’ll need</h3>
       ${a.supplies.length ? `<ul>${a.supplies.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>` : '<p>Nothing but your family!</p>'}</section>
-    <div class="missions"><h3>Secret missions <span>NO PEEKING!</span></h3>
+    <div class="missions"><h3>Secret missions <span>No peeking!</span></h3>
       <details><summary>For Mom &amp; Dad</summary><p>${escapeHTML(a.parent)}</p></details>
       <details><summary>For Callie</summary><p>${escapeHTML(a.child)}</p></details>
     </div>
