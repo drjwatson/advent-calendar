@@ -108,7 +108,14 @@ body:has(dialog[open]) { overflow: hidden; }
 .punch-finale .door-paper { background: repeating-linear-gradient(125deg, transparent 0 18px, #fff5ca3b 18px 28px), radial-gradient(ellipse at right, var(--paper-light), var(--paper)); }
 .punch-fiber { position: absolute; width: 5px; height: 2px; background: #d1aa72; box-shadow: 0 1px 1px #624629; pointer-events: none; opacity: 0; }
 .punch-fiber:nth-child(odd) { width: 3px; background: #f3d6a6; }
-.close { position: absolute; z-index: 1; top: 10px; right: 10px; color: #67282c; background: #fff0d2; display: grid; place-items: center; font-size: 1.5rem; width: 44px; height: 44px; line-height: 1; border: 1px solid #c6a287; border-radius: 50%; box-shadow: 0 2px 0 #50291f45; }
+.close { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #67282c; }
+.close::before, .close::after { content: ''; grid-area: 1 / 1; width: 28px; height: 4px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.close::after { transform: rotate(-45deg); }
+.close:hover:not(:disabled) { color: #a33840; }
+.dialog-inner:has(.result) .close { color: #fff1cc; }
+.dialog-inner:has(.preview) .close::before, .dialog-inner:has(.preview) .close::after { box-shadow: 0 0 0 1px #6b2530; }
+.dialog-inner:has(.result) .close:hover:not(:disabled) { color: #ffd073; }
+.dialog-inner:has(.result) .close:focus-visible { outline-color: #ffd073; outline-offset: 0; }
 .dialog-inner:has(#setup) #dialog-title { padding-right: 44px; }
 .dialog-inner h2 { font: 800 clamp(1.9rem, 6vw, 3.05rem)/1 var(--serif); margin: 0 0 8px; letter-spacing: -.045em; }
 .dialog-inner h2:focus { outline: none; }
@@ -154,7 +161,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .primary { border: 1px solid #7b2b31; background: #a53940; color: #fff7e5; box-shadow: 0 3px 0 #6b252a; }
 .primary:hover:not(:disabled) { background: #8d2d34; }
 .secondary { border: 1px solid #ad956a; background: #f9e5b9; color: #2a493c; }
-.secondary:hover:not(:disabled), .close:hover:not(:disabled) { background: #ffdda0; }
+.secondary:hover:not(:disabled) { background: #ffdda0; }
 button:disabled { opacity: .55; }
 .full-width { width: 100%; }
 .small-note { margin: 10px 0 12px; color: #624f3e; font-size: .8rem; }
@@ -195,9 +202,10 @@ button:disabled { opacity: .55; }
 .mission-card summary { cursor: pointer; font-weight: 820; display: flex; align-items: center; gap: 6px; list-style: none; min-height: 47px; padding: 7px; }
 .mission-card summary::-webkit-details-marker { display: none; }
 .mission-card svg { width: 25px; height: 25px; flex: none; }
-.mission-toggle { margin-left: auto; width: 20px; height: 20px; flex: none; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; }
-.mission-toggle::before { content: '+'; line-height: 1; }
-.mission-card[open] .mission-toggle::before { content: '−'; }
+.mission-toggle { margin-left: auto; width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+.mission-toggle::before, .mission-toggle::after { content: ''; grid-area: 1 / 1; width: 16px; height: 3px; border-radius: 2px; background: currentColor; }
+.mission-toggle::after { transform: rotate(90deg); }
+.mission-card[open] .mission-toggle::after { visibility: hidden; }
 .mission-card p { margin: 0 7px 7px; padding: 8px; background: #fff8e8; color: #372e28; border-radius: 4px; line-height: 1.45; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
 .actions > button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; }
