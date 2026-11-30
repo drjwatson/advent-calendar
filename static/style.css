@@ -124,7 +124,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .pick-group { border: 0; min-inline-size: 0; padding: 0; margin: 0 0 16px; }
 .pick-group legend { padding: 0; margin: 0 0 6px; color: #733832; font: 800 1.05rem/1.25 var(--serif); }
 .choices { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); gap: clamp(6px, 2vw, 11px); }
-.pick-minutes { --columns: 2; }
 .pick-budget { --columns: 4; }
 .gift-option { position: relative; cursor: pointer; }
 .gift-option input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; clip-path: inset(50%); }
@@ -142,8 +141,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .gift-name { position: relative; font-size: clamp(.73rem, 3vw, .87rem); font-weight: 850; line-height: 1.2; }
 .gift-illustration { width: 38px; height: 38px; flex: none; transform: rotate(-7deg); transition: transform .18s ease; }
 .gift-illustration svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 0 #55352640); }
-.pick-minutes .gift-tag { flex-direction: row; gap: clamp(4px, 1.75vw, 12px); min-height: 61px; padding-inline: 5px 19px; }
-.pick-minutes .gift-illustration { width: 34px; height: 34px; }
 .gift-check {
   position: absolute; z-index: 1; inset: 3px 3px auto auto; display: grid; place-items: center;
   width: 19px; height: 19px; border-radius: 50%; border: 1px solid #fff3d1;
@@ -226,7 +223,6 @@ button:disabled { opacity: .55; }
   .hero-art { opacity: .55; }
 }
 @media (max-width: 340px) {
-  .pick-minutes .gift-tag { flex-direction: column; gap: 2px; padding-inline: 3px; }
   .pick-budget { --columns: 2; }
   .mission-pair { grid-template-columns: 1fr; }
 }

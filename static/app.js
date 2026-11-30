@@ -21,7 +21,12 @@ const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 })[char]);
 const dayNumber = (day) => String(day).padStart(2, '0');
 const sentenceCase = (value) => value.charAt(0).toUpperCase() + value.slice(1);
-const durationLabel = (minutes) => minutes === 60 ? '1 hour' : `${minutes} minutes`;
+function durationLabel(minutes) {
+  if (minutes < 60) return `${minutes} minutes`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}${remainder ? ` ${remainder} min` : ''}`;
+}
 
 async function api(path, body) {
   const options = body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {};
@@ -84,6 +89,7 @@ function renderSetup() {
     <form id="setup">
       ${choices('minutes', 'How much time?', [
         ['30', durationLabel(30), 'hourglass', 'mint'], ['60', durationLabel(60), 'clock', 'peach'],
+        ['120', durationLabel(120), 'ornament', 'plum'],
       ], '60')}
       ${choices('budget', 'Budget limit', [
         ['free', 'Free', 'star', 'gold'], ['low', 'Low', 'candy', 'peach'],

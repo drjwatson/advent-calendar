@@ -74,7 +74,7 @@ class Calendar:
             if action == 'open':
                 if entry:
                     return self.public(entry)
-                if (type(body.get('minutes')) is not int or body['minutes'] not in (30, 60)
+                if (type(body.get('minutes')) is not int or body['minutes'] not in (30, 60, 120)
                         or body.get('energy') not in LEVELS or body.get('budget') not in BUDGETS):
                     raise Problem(400, 'Choose a time, budget, and energy limit first.')
                 filters = {k: body[k] for k in ('minutes', 'energy', 'budget')}

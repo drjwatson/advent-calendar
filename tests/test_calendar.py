@@ -87,6 +87,21 @@ class CalendarTest(unittest.TestCase):
         entries = [self.call(f'/api/days/{day}/open', filters) for day in range(1, 26)]
         self.assertEqual(len({entry['preview']['hint'] for entry in entries}), 25)
 
+    def test_two_hour_limit_includes_long_activities_and_preserves_other_limits(self):
+        calendar = self.server.calendar
+        filters = {'minutes': 120, 'budget': 'medium', 'energy': 'medium'}
+        entry = self.call('/api/days/1/open', filters)
+        self.assertEqual(entry['filters'], filters)
+        short_ids = {a['id'] for a in calendar.matching({**filters, 'minutes': 60})}
+        full_pool = calendar.matching(filters)
+        long_pool = [a for a in full_pool if a['id'] not in short_ids]
+        self.assertTrue(any(a['minutes'] == 120 and a['budget'] == 'medium' for a in long_pool))
+        self.assertTrue(all(60 < a['minutes'] <= 120 for a in long_pool))
+        self.assertTrue(all(a['budget'] != 'high' and a['energy'] != 'high' for a in full_pool))
+        self.assertTrue(any(a['budget'] == 'high' and a['minutes'] == 120 for a in calendar.matching(
+            {'minutes': 120, 'budget': 'high', 'energy': 'high'})))
+        self.assert_error(400, '/api/days/2/open', {**filters, 'minutes': 121})
+
     def test_activity_catalog(self):
         catalog = self.server.calendar.activities
         raw_deck = json.loads((ROOT / 'activities.json').read_text(encoding='utf-8'))
@@ -98,6 +113,6 @@ class CalendarTest(unittest.TestCase):
             self.assertTrue(all(activity[k] for k in ('title', 'hint', 'description', 'child', 'parent')))
             self.assertIn(activity['energy'], LEVELS)
             self.assertIn(activity['budget'], BUDGETS)
-            self.assertTrue(0 < activity['minutes'] <= 60)
+            self.assertTrue(0 < activity['minutes'] <= 120)
             self.assertIsInstance(activity['supplies'], list)
             self.assertTrue(all(isinstance(item, str) and item for item in activity['supplies']))
