@@ -188,7 +188,7 @@ async function punchOut(day) {
   flap.append(print);
   dialog.scrollTop = 0;
   $('.dialog-inner').append(stage);
-  const duration = 780;
+  const duration = 1400;
   const play = (element, frames) => element.animate(frames, {duration, fill: 'forwards'}).finished;
   try {
     // The bottom gives first; the top edge hinges inward until the last tabs tear.
