@@ -185,7 +185,8 @@ function renderActivity(entry) {
       <p class="plan-story">${escapeHTML(a.description)}</p>
       <section class="supplies" aria-labelledby="supplies-title"><h3 id="supplies-title">${svg('gift')} What you’ll need</h3>
         ${a.supplies.length ? `<ul>${a.supplies.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>` : '<p>Nothing but your family!</p>'}</section>
-      <section class="missions" aria-labelledby="missions-title"><h3 id="missions-title">Secret missions</h3>
+      <section class="missions" aria-labelledby="missions-title" aria-describedby="mission-rules"><h3 id="missions-title">Secret missions</h3>
+        <p class="mission-rules" id="mission-rules">Read only your own mission, then close the card. Sneak your goofy tell into the activity. At the end, guess each other’s missions before revealing them.</p>
         <div class="mission-pair">${missionCard('mitten', 'For Mom &amp; Dad', a.parent)}${missionCard('candy', 'For Callie', a.child)}</div>
       </section>
     </div></article>`;

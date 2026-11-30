@@ -164,6 +164,8 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(len(raw_deck), 100)
         self.assertEqual(len(catalog), len(raw_deck), 'Every activity needs a unique ID')
         self.assertEqual(len({a['title'] for a in raw_deck}), len(raw_deck))
+        self.assertEqual(len({a[role] for a in raw_deck for role in ('parent', 'child')}),
+                         2 * len(raw_deck), 'Each secret mission should have its own tell')
         self.assertGreaterEqual(len(self.server.calendar.matching(self.filters)), 25)
         for activity in catalog.values():
             self.assertTrue(all(activity[k] for k in ('title', 'hint', 'description', 'child', 'parent')))

@@ -196,6 +196,7 @@ button:disabled { opacity: .55; }
 .supplies li { display: flex; gap: 7px; }
 .supplies li::before { content: ''; width: .44em; height: .44em; flex: none; margin-top: .51em; transform: rotate(45deg); background: #983e43; }
 .supplies p { margin: 0; }
+.mission-rules { margin: 0 0 10px; color: #5f4638; font-size: .88rem; line-height: 1.45; }
 .mission-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 9px; }
 .mission-card { border: 1px solid #ad7167; border-radius: 7px 7px 12px 12px; box-shadow: 0 3px 0 #ba8957; background: #f7d7c3; color: #612d32; }
 .mission-card:nth-child(2) { border-color: #759382; background: #dce9d2; color: #274b3d; }
