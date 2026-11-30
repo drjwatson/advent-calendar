@@ -117,14 +117,43 @@ body:has(dialog[open]) { overflow: hidden; }
 .dialog-inner h2 { font: 800 clamp(1.9rem, 6vw, 3.05rem)/1 var(--serif); margin: 0 0 8px; letter-spacing: -.045em; }
 .dialog-inner h2:focus { outline: none; }
 .dialog-lede { margin: 0 0 16px; line-height: 1.55; }
-fieldset { border: 0; padding: 0; margin: 0 0 14px; }
-legend, .dialog-inner h3 { font-weight: 850; font-size: .94rem; padding: 0; margin: 0 0 6px; }
-.choices { display: flex; flex-wrap: wrap; gap: 7px; }
-.choices label { flex: 1; min-width: max-content; cursor: pointer; }
-.choices input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-.choices span { display: block; text-align: center; background: #f8e8c5; border: 1px solid #c6aa7c; padding: 11px 9px; border-radius: 9px; font-size: .82rem; font-weight: 800; }
-.choices input:checked + span { background: #245847; color: #fff4d6; border-color: #245847; }
-.choices input:disabled + span { opacity: .68; }
+.dialog-inner h3 { font-weight: 850; font-size: .94rem; padding: 0; margin: 0 0 6px; }
+.pick-group { border: 0; min-inline-size: 0; padding: 0; margin: 0 0 16px; }
+.pick-group legend { padding: 0; margin: 0 0 6px; color: #733832; font: 800 1.05rem/1.25 var(--serif); }
+.choices { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); gap: clamp(6px, 2vw, 11px); }
+.pick-minutes { --columns: 2; }
+.pick-budget { --columns: 4; }
+.gift-option { position: relative; cursor: pointer; }
+.gift-option input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; clip-path: inset(50%); }
+.gift-tag {
+  position: relative; isolation: isolate; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; min-height: 70px; height: 100%;
+  padding: 7px 3px 6px; text-align: center; color: var(--print);
+  background: radial-gradient(circle at 87% 8%, #fff2cf40, transparent 65%),
+    repeating-linear-gradient(135deg, #fff5db20 0 2px, transparent 2px 7px), var(--paper);
+  border: 1px solid #53352e87; border-radius: 17px 17px 8px 8px;
+  box-shadow: 0 3px 0 #6a423953, inset 0 1px #fff3ce82;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.gift-tag::before { content: ''; position: absolute; inset: 3px; border: 1px dashed currentColor; border-radius: 13px 13px 5px 5px; opacity: .4; pointer-events: none; }
+.gift-name { position: relative; font-size: clamp(.73rem, 3vw, .87rem); font-weight: 850; line-height: 1.2; }
+.gift-illustration { width: 38px; height: 38px; flex: none; transform: rotate(-7deg); transition: transform .18s ease; }
+.gift-illustration svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 0 #55352640); }
+.pick-minutes .gift-tag { flex-direction: row; gap: clamp(4px, 1.75vw, 12px); min-height: 61px; padding-inline: 5px 19px; }
+.pick-minutes .gift-illustration { width: 34px; height: 34px; }
+.gift-check {
+  position: absolute; z-index: 1; inset: 3px 3px auto auto; display: grid; place-items: center;
+  width: 19px; height: 19px; border-radius: 50%; border: 1px solid #fff3d1;
+  background: #204b3a; color: #fff8e5; font: 850 12px/1 var(--sans);
+  opacity: 0; transform: scale(.65); transition: opacity .18s ease, transform .18s ease;
+}
+.gift-option input:checked + .gift-tag { box-shadow: 0 3px 0 #204b3a, inset 0 0 0 2px #204b3a, inset 0 0 0 4px #fff3d1; border-color: #204b3a; }
+.gift-option input:checked + .gift-tag .gift-check { opacity: 1; transform: scale(1); }
+.gift-option input:disabled + .gift-tag { opacity: .65; cursor: wait; }
+@media (hover: hover) {
+  .gift-option:hover input:not(:disabled) + .gift-tag { transform: translateY(-2px); }
+  .gift-option:hover input:not(:disabled) + .gift-tag .gift-illustration { transform: rotate(4deg); }
+}
 .primary, .secondary { border-radius: 12px; padding: 11px 15px; min-height: 44px; font-weight: 850; }
 .primary { border: 1px solid #7b2b31; background: #a53940; color: #fff7e5; box-shadow: 0 3px 0 #6b252a; }
 .primary:hover:not(:disabled) { background: #8d2d34; }
@@ -162,6 +191,10 @@ details p { margin: 0 10px 10px; line-height: 1.45; }
   .calendar-head { gap: 8px; }
   .progress-box { min-width: 115px; text-align: left; }
   .hero-art { opacity: .55; }
+}
+@media (max-width: 340px) {
+  .pick-minutes .gift-tag { flex-direction: column; gap: 2px; padding-inline: 3px; }
+  .pick-budget { --columns: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

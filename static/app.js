@@ -70,9 +70,12 @@ function renderBoard() {
 }
 
 function choices(name, legend, values, defaultValue) {
-  return `<fieldset><legend>${legend}</legend><div class="choices">
-    ${values.map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${value === defaultValue ? 'checked' : ''}>
-      <span>${label}</span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="pick-group pick-${name}"><legend>${legend}</legend><div class="choices">
+    ${values.map(([value, label, icon, palette]) => `<label class="gift-option ${palette}">
+      <input type="radio" name="${name}" value="${value}" ${value === defaultValue ? 'checked' : ''}>
+      <span class="gift-tag"><span class="gift-check" aria-hidden="true">✓</span>
+        <span class="gift-illustration" aria-hidden="true">${svg(icon)}</span>
+        <span class="gift-name">${label}</span></span></label>`).join('')}</div></fieldset>`;
 }
 
 function renderSetup() {
@@ -80,9 +83,17 @@ function renderSetup() {
   content.innerHTML = `<h2 id="dialog-title" tabindex="-1">Set the scene.</h2>
     <p class="dialog-lede">Choose what fits your day to get a clue. The door stays sealed until you lock in a plan.</p>
     <form id="setup">
-      ${choices('minutes', 'How much time?', [['30', durationLabel(30)], ['60', durationLabel(60)]], '60')}
-      ${choices('budget', 'Budget limit', [['free', 'Free'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'medium')}
-      ${choices('energy', 'Energy limit', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'high')}
+      ${choices('minutes', 'How much time?', [
+        ['30', durationLabel(30), 'hourglass', 'mint'], ['60', durationLabel(60), 'clock', 'peach'],
+      ], '60')}
+      ${choices('budget', 'Budget limit', [
+        ['free', 'Free', 'star', 'gold'], ['low', 'Low', 'candy', 'peach'],
+        ['medium', 'Medium', 'ornament', 'mint'], ['high', 'High', 'gift', 'berry'],
+      ], 'medium')}
+      ${choices('energy', 'Energy limit', [
+        ['low', 'Low', 'cocoa', 'peach'], ['medium', 'Medium', 'mitten', 'mint'],
+        ['high', 'High', 'sled', 'plum'],
+      ], 'high')}
       <p class="small-note">These are maximums. A quicker, cheaper, or calmer activity can still be picked.</p>
       <button class="primary full-width" type="submit">✦ &nbsp; Preview activity</button>
     </form>`;
