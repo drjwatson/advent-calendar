@@ -79,9 +79,8 @@ function choices(name, legend, values, defaultValue) {
 }
 
 function renderSetup() {
-  $('#door-tag').textContent = `✦  December ${dayNumber(selected)}  /  Sealed`;
   content.innerHTML = `<h2 id="dialog-title" tabindex="-1">Set the scene.</h2>
-    <p class="dialog-lede">Choose what fits your day to get a clue. The door stays sealed until you lock in a plan.</p>
+    <p class="dialog-lede">Choose what fits December ${selected} to get a clue. The door stays sealed until you lock in a plan.</p>
     <form id="setup">
       ${choices('minutes', 'How much time?', [
         ['30', durationLabel(30), 'hourglass', 'mint'], ['60', durationLabel(60), 'clock', 'peach'],
@@ -104,36 +103,63 @@ function renderSetup() {
   });
 }
 
+function activityTags(preview) {
+  const tags = [
+    ['clock', durationLabel(preview.minutes)],
+    [{low: 'cocoa', medium: 'mitten', high: 'sled'}[preview.energy], `${sentenceCase(preview.energy)} energy`],
+    ['star', preview.budget === 'free' ? 'Free' : `${sentenceCase(preview.budget)} budget`],
+    ['gift', preview.needsSupplies ? 'Supplies needed' : 'No supplies'],
+  ];
+  return `<ul class="activity-tags" aria-label="Activity at a glance">${tags.map(([icon, label]) =>
+    `<li>${svg(icon)}<span>${escapeHTML(label)}</span></li>`).join('')}</ul>`;
+}
+
+function missionCard(icon, name, mission) {
+  return `<details class="mission-card"><summary>${svg(icon)}<span>${name}</span><span class="mission-toggle" aria-hidden="true"></span></summary>
+    <p>${escapeHTML(mission)}</p></details>`;
+}
+
 function renderActivity(entry) {
   const {preview, activity, locked, rerollsLeft, hasAlternatives} = entry;
-  $('#door-tag').textContent = `✦  December ${dayNumber(selected)}  /  ${locked ? 'Plan locked' : 'Preview'}`;
-  const clue = `<section class="preview" aria-label="Activity preview"><p class="eyebrow">The winter clue</p>
-      <p class="clue">${escapeHTML(preview.hint)}</p><ul class="chips">
-        <li>${durationLabel(preview.minutes)}</li><li>${escapeHTML(sentenceCase(preview.energy))} energy</li>
-        <li>${escapeHTML(sentenceCase(preview.budget))}${preview.budget === 'free' ? '' : ' budget'}</li>
-        <li>${preview.needsSupplies ? 'Supplies needed' : 'No supplies'}</li>
-      </ul></section>`;
+  const date = `December ${selected}`;
+  const tags = activityTags(preview);
   if (!locked) {
     const noReroll = rerollsLeft === 0 || !hasAlternatives;
-    content.innerHTML = `<h2 id="dialog-title" tabindex="-1">A little sneak peek.</h2>${clue}
-      <p class="dialog-lede">Like the clue? Lock it in to punch out the door and reveal your activity. You won’t be able to reroll after that.</p>
-      <div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}>↻ &nbsp; Reroll (${rerollsLeft} left)</button>
-      <button id="lock" class="primary" type="button">✓ &nbsp; Lock it in</button></div>
-      ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other activities fit these limits.' : 'You’ve used all three rerolls.'}</p>` : ''}`;
+    content.innerHTML = `<section class="result preview">
+      <div class="clue-envelope">
+        <div class="clue-letter">
+          <div class="wax-seal" aria-hidden="true">${svg('star')}</div>
+          <h2 id="dialog-title" tabindex="-1" aria-label="Clue for ${date}: ${escapeHTML(preview.hint)}">${escapeHTML(preview.hint)}</h2>
+          <time class="postmark" datetime="2026-12-${dayNumber(selected)}">${date}</time>
+        </div>
+      </div>
+      <div class="result-body">
+        ${tags}
+        <p class="decision-note">Lock it in to punch out the door and reveal the plan. No rerolls after that!</p>
+        <div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}><span aria-hidden="true">↻</span> Reroll (${rerollsLeft} left)</button>
+        <button id="lock" class="primary" type="button">${svg('star')} Lock it in</button></div>
+        ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other activities fit these limits.' : 'You’ve used all three rerolls.'}</p>` : ''}
+      </div></section>`;
     $('#reroll').addEventListener('click', () => act('reroll', {rerollsLeft}));
     $('#lock').addEventListener('click', () => act('lock', {rerollsLeft}));
     return;
   }
   const a = activity;
-  content.innerHTML = `<h2 id="dialog-title" tabindex="-1">${escapeHTML(a.title)}</h2>${clue}
-    <p class="dialog-lede">${escapeHTML(a.description)}</p>
-    <section class="supplies" aria-labelledby="supplies-title"><h3 id="supplies-title">What you’ll need</h3>
-      ${a.supplies.length ? `<ul>${a.supplies.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>` : '<p>Nothing but your family!</p>'}</section>
-    <div class="missions"><h3>Secret missions <span>No peeking!</span></h3>
-      <details><summary>For Mom &amp; Dad</summary><p>${escapeHTML(a.parent)}</p></details>
-      <details><summary>For Callie</summary><p>${escapeHTML(a.child)}</p></details>
-    </div>
-    <p class="locked-note">✦ &nbsp; It’s official! This plan is saved for December ${selected}.</p>`;
+  content.innerHTML = `<article class="result locked-plan">
+    <header class="plan-cover">
+      <div class="plan-art" aria-hidden="true">${svg('tree')}${svg('gift')}${svg('flake')}</div>
+      <h2 id="dialog-title" tabindex="-1">${escapeHTML(a.title)}</h2>
+      <p class="locked-note"><span aria-hidden="true">✓</span> Saved for <time datetime="2026-12-${dayNumber(selected)}">${date}</time></p>
+    </header>
+    <div class="result-body">
+      ${tags}
+      <p class="plan-story">${escapeHTML(a.description)}</p>
+      <section class="supplies" aria-labelledby="supplies-title"><h3 id="supplies-title">${svg('gift')} What you’ll need</h3>
+        ${a.supplies.length ? `<ul>${a.supplies.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>` : '<p>Nothing but your family!</p>'}</section>
+      <section class="missions" aria-labelledby="missions-title"><h3 id="missions-title">Secret missions</h3>
+        <div class="mission-pair">${missionCard('mitten', 'For Mom &amp; Dad', a.parent)}${missionCard('candy', 'For Callie', a.child)}</div>
+      </section>
+    </div></article>`;
 }
 
 function showDay(day) {
