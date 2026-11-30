@@ -91,15 +91,26 @@ function renderSetup() {
 }
 
 function renderActivity(entry) {
-  const a = entry.activity;
-  $('#door-tag').textContent = `✦  DECEMBER ${dayNumber(selected)}  /  ${entry.locked ? 'PLAN LOCKED' : 'DOOR OPEN'}`;
-  const noReroll = entry.rerollsLeft === 0 || !entry.hasAlternatives;
-  content.innerHTML = `<section class="preview" aria-label="Activity preview"><p class="eyebrow">THE WINTER CLUE</p>
-      <p class="clue">${escapeHTML(a.hint)}</p><ul class="chips">
-        <li>${a.minutes} min</li><li>${escapeHTML(a.energy)} energy</li><li>${escapeHTML(a.budget)}${a.budget === 'free' ? '' : ' budget'}</li>
-        <li>${a.supplies.length ? 'Supplies needed' : 'No supplies'}</li>
-      </ul></section>
-    <h2 id="dialog-title" tabindex="-1">${escapeHTML(a.title)}</h2>
+  const {preview, activity, locked, rerollsLeft, hasAlternatives} = entry;
+  $('#door-tag').textContent = `✦  DECEMBER ${dayNumber(selected)}  /  ${locked ? 'PLAN LOCKED' : 'PREVIEW'}`;
+  const clue = `<section class="preview" aria-label="Activity preview"><p class="eyebrow">THE WINTER CLUE</p>
+      <p class="clue">${escapeHTML(preview.hint)}</p><ul class="chips">
+        <li>${preview.minutes} min</li><li>${escapeHTML(preview.energy)} energy</li><li>${escapeHTML(preview.budget)}${preview.budget === 'free' ? '' : ' budget'}</li>
+        <li>${preview.needsSupplies ? 'Supplies needed' : 'No supplies'}</li>
+      </ul></section>`;
+  if (!locked) {
+    const noReroll = rerollsLeft === 0 || !hasAlternatives;
+    content.innerHTML = `<h2 id="dialog-title" tabindex="-1">A little sneak peek.</h2>${clue}
+      <p class="dialog-lede">Like the clue? Lock it in to reveal your activity. You won’t be able to reroll after that.</p>
+      <div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}>↻ &nbsp; Reroll (${rerollsLeft} left)</button>
+      <button id="lock" class="primary" type="button">✓ &nbsp; Lock it in</button></div>
+      ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other activities fit these limits.' : 'You’ve used all three rerolls.'}</p>` : ''}`;
+    $('#reroll').addEventListener('click', () => act('reroll', {rerollsLeft}));
+    $('#lock').addEventListener('click', () => act('lock', {rerollsLeft}));
+    return;
+  }
+  const a = activity;
+  content.innerHTML = `<h2 id="dialog-title" tabindex="-1">${escapeHTML(a.title)}</h2>${clue}
     <p class="dialog-lede">${escapeHTML(a.description)}</p>
     <section class="supplies" aria-labelledby="supplies-title"><h3 id="supplies-title">What you’ll need</h3>
       ${a.supplies.length ? `<ul>${a.supplies.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}</ul>` : '<p>Nothing but your family!</p>'}</section>
@@ -107,12 +118,7 @@ function renderActivity(entry) {
       <details><summary>For Mom &amp; Dad</summary><p>${escapeHTML(a.parent)}</p></details>
       <details><summary>For Callie</summary><p>${escapeHTML(a.child)}</p></details>
     </div>
-    ${entry.locked ? `<p class="locked-note">✦ &nbsp; It’s official! This plan is saved for December ${selected}.</p>` :
-      `<div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}>↻ &nbsp; Reroll (${entry.rerollsLeft} left)</button>
-      <button id="lock" class="primary" type="button">✓ &nbsp; Lock it in</button></div>
-      <p class="small-note">${noReroll && entry.rerollsLeft ? 'No other activities fit these limits.' : 'Locking makes this your final plan for the day.'}</p>`}`;
-  $('#reroll')?.addEventListener('click', () => act('reroll', {activityId: a.id}));
-  $('#lock')?.addEventListener('click', () => act('lock', {activityId: a.id}));
+    <p class="locked-note">✦ &nbsp; It’s official! This plan is saved for December ${selected}.</p>`;
 }
 
 function showDay(day) {
@@ -200,7 +206,7 @@ async function act(action, body) {
     if (action === 'open' && !reducedMotion.matches) await punchOut(day);
     renderBoard();
     renderActivity(entry);
-    if (action !== 'lock' && !reducedMotion.matches) {
+    if (!reducedMotion.matches) {
       content.animate([{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'translateY(0)'}],
         {duration: 340, easing: 'ease-out'});
     }

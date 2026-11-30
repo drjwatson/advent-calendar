@@ -10,6 +10,12 @@ from app import BUDGETS, LEVELS, ROOT, Calendar, make_server
 
 
 class CalendarTest(unittest.TestCase):
+    def assert_preview_only(self, entry):
+        self.assertFalse(entry['locked'])
+        self.assertNotIn('activity', entry)
+        self.assertEqual(set(entry['preview']), {'hint', 'minutes', 'budget', 'energy', 'needsSupplies'})
+        self.assertIsInstance(entry['preview']['needsSupplies'], bool)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -39,18 +45,26 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(self.call(path + 'open', self.filters), entry)
         seen = set()
         for left in (3, 2, 1, 0):
-            activity = entry['activity']
-            self.assertLessEqual(activity['minutes'], 30)
-            self.assertEqual((activity['energy'], activity['budget']), ('low', 'free'))
-            self.assertNotIn(activity['id'], seen)
-            seen.add(activity['id'])
+            self.assert_preview_only(entry)
+            preview = entry['preview']
+            self.assertLessEqual(preview['minutes'], 30)
+            self.assertEqual((preview['energy'], preview['budget']), ('low', 'free'))
+            self.assertNotIn(preview['hint'], seen)
+            seen.add(preview['hint'])
             self.assertEqual(entry['rerollsLeft'], left)
-            current = {'activityId': activity['id']}
+            self.assertEqual(self.call('/api/days')['1'], entry)
+            current = {'rerollsLeft': left}
             if left:
                 entry = self.call(path + 'reroll', current)
         self.assert_error(409, path + 'reroll', current)
         locked = self.call(path + 'lock', current)
         self.assertTrue(locked['locked'])
+        self.assertEqual(locked['preview'], entry['preview'])
+        activity = locked['activity']
+        self.assertTrue(all(activity[key] for key in ('title', 'description', 'parent', 'child')))
+        self.assertEqual(activity['hint'], preview['hint'])
+        self.assertEqual(bool(activity['supplies']), preview['needsSupplies'])
+        self.assertEqual(self.call('/api/days')['1'], locked)
         self.assertEqual(Calendar(self.temp.name).snapshot(), {'1': locked})
         disk = json.loads((Path(self.temp.name) / 'progress.json').read_text())
         self.assertEqual(len(disk['1']['seen']), 4)
@@ -60,15 +74,18 @@ class CalendarTest(unittest.TestCase):
         self.assert_error(400, '/api/days/25/open', {**self.filters, 'minutes': 45})
         self.assert_error(409, '/api/days/25/lock', {})
         entry = self.call('/api/days/25/open', self.filters)
-        self.assert_error(409, '/api/days/25/lock', {'activityId': 'stale'})
-        current = {'activityId': entry['activity']['id']}
-        self.call('/api/days/25/lock', current)
+        previous = {'rerollsLeft': entry['rerollsLeft']}
+        entry = self.call('/api/days/25/reroll', previous)
+        self.assert_error(409, '/api/days/25/lock', previous)
+        self.assert_error(409, '/api/days/25/reroll', previous)
+        current = {'rerollsLeft': entry['rerollsLeft']}
+        self.assertTrue(self.call('/api/days/25/lock', current)['locked'])
         self.assert_error(409, '/api/days/25/reroll', current)
 
     def test_full_deck_does_not_repeat_when_alternatives_exist(self):
         filters = {'minutes': 60, 'budget': 'high', 'energy': 'high'}
         entries = [self.call(f'/api/days/{day}/open', filters) for day in range(1, 26)]
-        self.assertEqual(len({entry['activity']['id'] for entry in entries}), 25)
+        self.assertEqual(len({entry['preview']['hint'] for entry in entries}), 25)
 
     def test_activity_catalog(self):
         catalog = self.server.calendar.activities

@@ -53,10 +53,15 @@ class Calendar:
                 and BUDGETS.index(a['budget']) <= BUDGETS.index(filters['budget'])]
 
     def public(self, entry):
-        options = self.matching(entry['filters'], entry['seen'])
-        return {'activity': self.activities[entry['seen'][-1]], 'locked': entry['locked'],
-                'filters': entry['filters'], 'rerollsLeft': MAX_REROLLS + 1 - len(entry['seen']),
-                'hasAlternatives': bool(options)}
+        activity = self.activities[entry['seen'][-1]]
+        result = {'preview': {key: activity[key] for key in ('hint', 'minutes', 'energy', 'budget')},
+                  'locked': entry['locked'], 'filters': entry['filters'],
+                  'rerollsLeft': MAX_REROLLS + 1 - len(entry['seen']),
+                  'hasAlternatives': not entry['locked'] and bool(self.matching(entry['filters'], entry['seen']))}
+        result['preview']['needsSupplies'] = bool(activity['supplies'])
+        if entry['locked']:
+            result['activity'] = activity
+        return result
 
     def snapshot(self):
         with self.lock:
@@ -76,14 +81,14 @@ class Calendar:
                 entry = {'filters': filters, 'seen': [], 'locked': False}
             elif not entry:
                 raise Problem(409, 'Punch out this door first.')
-            elif action == 'lock':
-                if body.get('activityId') != entry['seen'][-1]:
-                    raise Problem(409, 'The activity changed in another tab. Reopen the door to see it.')
-                entry['locked'] = True
-            elif entry['locked'] or len(entry['seen']) > MAX_REROLLS:
+            elif action == 'reroll' and (entry['locked'] or len(entry['seen']) > MAX_REROLLS):
                 raise Problem(409, 'This door cannot be rerolled.')
-            elif body.get('activityId') != entry['seen'][-1]:
+            # The remaining count identifies the current draw without revealing its activity ID.
+            elif (type(body.get('rerollsLeft')) is not int
+                  or body['rerollsLeft'] != MAX_REROLLS + 1 - len(entry['seen'])):
                 raise Problem(409, 'The activity changed in another tab. Reopen the door to see it.')
+            elif action == 'lock':
+                entry['locked'] = True
 
             if action in ('open', 'reroll'):
                 options = self.matching(entry['filters'], entry['seen'])

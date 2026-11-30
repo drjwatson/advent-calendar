@@ -17,8 +17,9 @@ Stop the app with `docker compose down`. The Docker volume keeps your progress a
 ## Play
 
 1. Pick a door, then set your maximum time, budget, and energy. Budget levels are relative; no prices are assumed.
-2. Punch out the perforated cardboard door to see the clue, estimated effort, activity, and supplies. The animation is skipped when reduced motion is enabled. The grown-up mission and Callie’s mission stay folded until someone opens them.
+2. Punch out the perforated cardboard door to see only the winter clue, estimated time, energy, budget, and whether supplies are needed. The animation is skipped when reduced motion is enabled.
 3. Reroll up to three times under the same limits or lock in the plan. Rerolls won’t show the same activity twice on a given day. The app prefers activities that aren’t currently showing on another door, but tight limits can make repeats across days necessary.
+4. Lock it in to reveal the activity title, instructions, and exact supplies. The grown-up mission and Callie’s mission stay folded until someone opens them.
 
 There are 100 activities in `activities.json`, most free or made with everyday supplies. To change the deck, edit that file and rebuild; keep existing activity IDs if you want to preserve saved doors. Docker saves progress as `progress.json` inside the `advent-progress` volume, not in Git. Use one running server per data volume.
 
