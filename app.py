@@ -1,13 +1,18 @@
-"""Local Advent calendar server; no third-party dependencies."""
+"""Advent calendar for local Docker or a hosted WSGI runtime."""
+import base64
+import hmac
 import json
+import logging
 import os
 import random
 import re
-import tempfile
-import threading
+from functools import lru_cache
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from storage import JsonStore, StorageError, SupabaseStore
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = ('low', 'medium', 'high')
@@ -25,28 +30,9 @@ class Problem(Exception):
 
 
 class Calendar:
-    def __init__(self, data_dir):
-        self.path = Path(data_dir) / 'progress.json'
+    def __init__(self, data_dir, *, store=None):
+        self.store = JsonStore(data_dir) if store is None else store
         self.activities = {a['id']: a for a in json.loads((ROOT / 'activities.json').read_text(encoding='utf-8'))}
-        self.lock = threading.Lock()
-
-    def read(self):
-        try:
-            return json.loads(self.path.read_text(encoding='utf-8'))
-        except FileNotFoundError:
-            return {}
-
-    def write(self, state):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.path.parent, delete=False) as file:
-            temporary = Path(file.name)
-            try:
-                json.dump(state, file, indent=2)
-                file.flush()
-                os.fsync(file.fileno())
-                temporary.replace(self.path)
-            finally:
-                temporary.unlink(missing_ok=True)
 
     @staticmethod
     def fits(activity, filters):
@@ -78,11 +64,10 @@ class Calendar:
         return result
 
     def snapshot(self):
-        with self.lock:
-            state = self.read()
-            next_day = self.next_day(state)
-            return {day: self.public(entry) for day, entry in state.items()
-                    if (entry['locked'] or int(day) == next_day) and self.valid_entry(entry)}
+        state = self.store.read()
+        next_day = self.next_day(state)
+        return {day: self.public(entry) for day, entry in state.items()
+                if (entry['locked'] or int(day) == next_day) and self.valid_entry(entry)}
 
     @staticmethod
     def next_day(state):
@@ -90,15 +75,14 @@ class Calendar:
                      if not state.get(str(day), {}).get('locked')), None)
 
     def act(self, day, action, body):
-        with self.lock:
-            state = self.read()
+        def change(state):
             entry = state.get(day)
             next_day = self.next_day(state)
             if not (entry and entry['locked']) and int(day) != next_day:
                 raise Problem(409, f'Lock in December {next_day} before opening later doors.')
             if action == 'open':
                 if entry and self.valid_entry(entry):
-                    return self.public(entry)
+                    return self.public(entry), False
                 if (type(body.get('minutes')) is not int or body['minutes'] not in TIME_FLOORS
                         or body.get('energy') not in LEVELS or body.get('budget') not in BUDGETS):
                     raise Problem(400, 'Choose a time, budget, and energy limit first.')
@@ -124,73 +108,137 @@ class Calendar:
                 unused = [a for a in options if a['id'] not in used]
                 entry['seen'].append(random.choice(unused or options)['id'])
             state[day] = entry
-            self.write(state)
-            return self.public(entry)
+            return self.public(entry), True
+
+        return self.store.update(change)
+
+
+def response(status, data, kind='application/json', extra=()):
+    if not isinstance(data, bytes):
+        data = json.dumps(data).encode()
+    return status, [('Content-Type', kind + '; charset=utf-8'), ('Content-Length', str(len(data))),
+                    ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
+                    ('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
+                    *extra], data
+
+
+def dispatch(calendar, method, path, content_type, content_length, stream):
+    try:
+        if method in ('GET', 'HEAD'):
+            if path == '/api/days':
+                return response(200, calendar.snapshot())
+            if path == '/api/availability':
+                return response(200, calendar.availability())
+            if path in ASSETS:
+                name, kind = ASSETS[path]
+                return response(200, (ROOT / 'static' / name).read_bytes(), kind)
+        elif method == 'POST':
+            match = re.fullmatch(r'/api/days/([1-9]|1[0-9]|2[0-5])/(open|reroll|lock)', path)
+            if match:
+                if content_type.split(';', 1)[0].strip().lower() != 'application/json':
+                    raise Problem(415, 'Send a JSON request.')
+                try:
+                    size = int(content_length or '0')
+                    if not 0 < size <= 1024:
+                        raise ValueError
+                    body = json.loads(stream.read(size))
+                    if not isinstance(body, dict):
+                        raise ValueError
+                except ValueError:
+                    raise Problem(400, 'Invalid request.') from None
+                return response(200, calendar.act(*match.groups(), body))
+        raise Problem(404, 'Not found.')
+    except Problem as error:
+        return response(error.status, {'error': error.message})
+    except StorageError:
+        logging.warning('Supabase progress request unsuccessful; check connectivity and configuration.')
+        return response(503, {'error': 'Calendar storage is temporarily unavailable. Please try again.'})
+    except (OSError, ValueError, KeyError):
+        logging.warning('Unable to read or save calendar data.')
+        return response(500, {'error': 'Could not load or save the calendar. Please try again.'})
+
+
+def configured_calendar(data_dir, *, hosted=False):
+    mode = os.environ.get('ADVENT_STORAGE', 'json')
+    if hosted and mode != 'supabase':
+        raise ValueError('Hosted mode requires ADVENT_STORAGE=supabase.')
+    if mode == 'json':
+        return Calendar(data_dir)
+    if mode == 'supabase':
+        return Calendar(data_dir, store=SupabaseStore(os.environ.get('SUPABASE_URL', ''),
+                                                       os.environ.get('SUPABASE_SECRET_KEY', '')))
+    raise ValueError('ADVENT_STORAGE must be json or supabase.')
+
+
+def configured_password(*, required=False):
+    password = os.environ.get('ADVENT_PASSWORD', '')
+    if (required or password) and (len(password) < 20 or not password.isascii()):
+        raise ValueError('ADVENT_PASSWORD must contain at least 20 ASCII characters.')
+    return password.encode('ascii')
+
+
+def authorized_request(calendar, password, authorization, *request):
+    if password:
+        scheme, _, token = authorization.partition(' ')
+        try:
+            credentials = base64.b64decode(token, validate=True) if scheme.lower() == 'basic' else b''
+        except ValueError:
+            credentials = b''
+        if not hmac.compare_digest(credentials, b'family:' + password):
+            return response(401, {'error': 'Sign in to the family calendar.'},
+                            extra=(('WWW-Authenticate', 'Basic realm="Family Advent Calendar", charset="UTF-8"'),))
+    return dispatch(calendar, *request)
+
+
+@lru_cache(maxsize=1)
+def hosted_config():
+    return configured_calendar(None, hosted=True), configured_password(required=True)
+
+
+def app(environ, start_response):
+    """Vercel WSGI entry point; refuses to run without cloud storage and a password."""
+    method = environ['REQUEST_METHOD']
+    try:
+        calendar, password = hosted_config()
+    except (OSError, ValueError):
+        logging.warning('Hosted Advent configuration is missing or invalid.')
+        status, headers, data = response(503, {'error': 'Calendar hosting is not configured.'})
+    else:
+        status, headers, data = authorized_request(
+            calendar, password, environ.get('HTTP_AUTHORIZATION', ''), method, environ.get('PATH_INFO', '/'),
+            environ.get('CONTENT_TYPE', ''), environ.get('CONTENT_LENGTH', ''), environ['wsgi.input'])
+    start_response(f'{status} {HTTPStatus(status).phrase}', headers)
+    return [data if method != 'HEAD' else b'']
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send_data(self, status, data, kind):
+    def handle_calendar(self):
+        status, headers, data = authorized_request(
+            self.server.calendar, self.server.password, self.headers.get('Authorization', ''),
+            self.command, urlsplit(self.path).path, self.headers.get('Content-Type', ''),
+            self.headers.get('Content-Length', ''), self.rfile)
         self.send_response(status)
-        self.send_header('Content-Type', kind + '; charset=utf-8')
-        self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != 'HEAD':
+            self.wfile.write(data)
 
-    def respond(self, status, value):
-        self.send_data(status, json.dumps(value).encode(), 'application/json')
-
-    def do_GET(self):
-        path = urlsplit(self.path).path
-        if path == '/api/days':
-            try:
-                self.respond(200, self.server.calendar.snapshot())
-            except (OSError, ValueError, KeyError):
-                self.log_error('Unable to read calendar progress')
-                self.respond(500, {'error': 'Could not read your saved doors. Try again in a moment.'})
-        elif path == '/api/availability':
-            self.respond(200, self.server.calendar.availability())
-        elif path in ASSETS:
-            name, kind = ASSETS[path]
-            self.send_data(200, (ROOT / 'static' / name).read_bytes(), kind)
-        else:
-            self.respond(404, {'error': 'Not found.'})
-
-    def do_POST(self):
-        match = re.fullmatch(r'/api/days/([1-9]|1[0-9]|2[0-5])/(open|reroll|lock)', self.path)
-        if not match:
-            self.respond(404, {'error': 'Not found.'})
-            return
-        try:
-            if self.headers.get_content_type() != 'application/json':
-                raise Problem(415, 'Send a JSON request.')
-            try:
-                size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size <= 1024:
-                    raise ValueError
-                body = json.loads(self.rfile.read(size))
-                if not isinstance(body, dict):
-                    raise ValueError
-            except ValueError:
-                raise Problem(400, 'Invalid request.') from None
-            self.respond(200, self.server.calendar.act(*match.groups(), body))
-        except Problem as error:
-            self.respond(error.status, {'error': error.message})
-        except (OSError, ValueError, KeyError):
-            self.log_error('Unable to save calendar progress')
-            self.respond(500, {'error': 'Could not save your door. Try again in a moment.'})
+    do_GET = do_HEAD = do_POST = handle_calendar
 
 
-def make_server(host, port, data_dir):
+def make_server(host, port, data_dir, *, calendar=None, password=b''):
     server = ThreadingHTTPServer((host, port), Handler)
-    server.calendar = Calendar(data_dir)
+    server.calendar = Calendar(data_dir) if calendar is None else calendar
+    server.password = password
     return server
 
 
 if __name__ == '__main__':
+    data_dir = os.environ.get('ADVENT_DATA_DIR', ROOT / 'data')
+    calendar = configured_calendar(data_dir)
+    password = configured_password(required=isinstance(calendar.store, SupabaseStore))
     with make_server(os.environ.get('ADVENT_HOST', '127.0.0.1'), int(os.environ.get('PORT', '8080')),
-                     os.environ.get('ADVENT_DATA_DIR', ROOT / 'data')) as server:
+                     data_dir, calendar=calendar, password=password) as server:
         print(f'Advent calendar listening on {server.server_address}', flush=True)
         server.serve_forever()

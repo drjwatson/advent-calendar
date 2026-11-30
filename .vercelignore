@@ -1,0 +1,7 @@
+.env*
+.aws/
+.agents/
+.codex/
+data/
+tests/
+__pycache__/

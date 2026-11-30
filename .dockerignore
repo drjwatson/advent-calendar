@@ -2,7 +2,8 @@
 .aws
 .agents
 .codex
-.env
+.env*
+.vercel
 data
 __pycache__
 tests

@@ -1,6 +1,11 @@
 services:
   advent:
     build: .
+    environment:
+      ADVENT_STORAGE: ${ADVENT_STORAGE:-json}
+      ADVENT_PASSWORD: ${ADVENT_PASSWORD:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
     ports:
       - "127.0.0.1:${ADVENT_PORT:-8765}:8080"
     volumes:

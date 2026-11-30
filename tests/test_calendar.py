@@ -98,7 +98,7 @@ class CalendarTest(unittest.TestCase):
         calendar = self.server.calendar
         activity_id = calendar.matching(self.filters)[0]['id']
         saved = {'filters': self.filters, 'seen': [activity_id], 'locked': False}
-        calendar.write({'2': saved, '3': {**saved, 'locked': True}})
+        calendar.store.write({'2': saved, '3': {**saved, 'locked': True}})
         self.assertNotIn('2', self.call('/api/days'))
         self.assertTrue(self.call('/api/days')['3']['locked'])
         self.assert_error(409, '/api/days/2/lock', {'rerollsLeft': 3})
@@ -152,7 +152,7 @@ class CalendarTest(unittest.TestCase):
         activity_id = calendar.matching(self.filters)[0]['id']
         filters = {'minutes': 120, 'budget': 'high', 'energy': 'medium'}
         saved = {'filters': filters, 'seen': [activity_id], 'locked': False}
-        calendar.write({'1': saved, '2': {**saved, 'locked': True}})
+        calendar.store.write({'1': saved, '2': {**saved, 'locked': True}})
         self.assertNotIn('1', self.call('/api/days'))
         self.assertEqual(self.call('/api/days')['2']['activity']['id'], activity_id)
         self.assert_error(409, '/api/days/1/lock', {'rerollsLeft': 3})

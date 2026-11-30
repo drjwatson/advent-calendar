@@ -1,6 +1,6 @@
 # The Merry Little Countdown
 
-A local family advent calendar covering December 1–25, 2026. Start with December 1, then lock in each plan to unlock the next door. There is no date-based wait; the calendar highlights the current date during those 25 days using your browser’s local time.
+A family advent calendar covering December 1–25, 2026. Start with December 1, then lock in each plan to unlock the next door. There is no date-based wait; the calendar highlights the current date during those 25 days using your browser’s local time.
 
 ## Run with Docker
 
@@ -13,6 +13,45 @@ docker compose up --build -d
 Open `http://localhost:8765` in your browser. The app listens only on the host’s loopback interface. To choose another port, set `ADVENT_PORT` in your shell or in a local `.env` file (for example, `ADVENT_PORT=8766`).
 
 Stop the app with `docker compose down`. The Docker volume keeps your progress across stops, restarts, and rebuilds. **`docker compose down -v` deletes all opened doors and locked plans.**
+
+No accounts, secrets, or internet access are needed to run the calendar with its default `ADVENT_STORAGE=json`. To test hosted storage locally, set `ADVENT_STORAGE=supabase` and the credentials below in your shell or Compose `.env` (see `.env.example`). This uses the same shared progress as any deployment pointing at that Supabase project. Switch back to `json` for your original local save. The two stores do not sync.
+
+## Deploy to Vercel with Supabase
+
+1. Create a dedicated Supabase project with its Data API enabled, then run `supabase/schema.sql` in the SQL Editor. The script initializes one shared calendar without resetting an existing one.
+2. Import the repository into Vercel. Use the repository root and leave custom build and output settings unset. `pyproject.toml` declares the Python WSGI entry point; Vercel does not need the Dockerfile or a volume.
+3. Set these environment variables in Vercel before deploying. For previews, use a different Supabase project so testing cannot modify the family's live save.
+
+   | Variable | Value |
+   | --- | --- |
+   | `ADVENT_STORAGE` | `supabase` |
+   | `SUPABASE_URL` | Your project's HTTPS URL, such as `https://your-project.supabase.co` |
+   | `SUPABASE_SECRET_KEY` | The project's server-side `sb_secret_…` key (not a publishable key) |
+   | `ADVENT_PASSWORD` | A unique, randomly generated password of at least 20 ASCII characters; `openssl rand -hex 24` is one option |
+
+4. Deploy and open the HTTPS URL. Sign in with username `family` and `ADVENT_PASSWORD`. This is one shared login; family members don't need Supabase accounts. Keep both secrets server-side and out of source control. The hosted app refuses to serve requests if its storage or password configuration is missing. If using Vercel's own deployment protection too, it is an additional sign-in layer.
+
+All devices on the hosted site share one save. Database writes check the saved revision so concurrent requests cannot silently overwrite one another. Redeploys using the same Supabase project keep that save.
+
+### Copy existing local progress (optional)
+
+Do this after running the schema, **before anyone plays on the hosted copy**. If the local container is running in JSON mode, take a backup without removing the volume:
+
+```sh
+mkdir -p data
+docker compose cp advent:/data/progress.json ./data/progress-backup.json
+```
+
+The `data/` directory is ignored by Git and deployment. In the Supabase SQL Editor, replace `{}` below with the exact JSON object from that saved file, not the output of `/api/days`. If the file does not exist, there is no save to migrate.
+
+```sql
+update public.advent_progress
+set state = $advent${}$advent$::jsonb, revision = revision + 1
+where id = 1 and revision = 0 and state = '{}'::jsonb
+returning revision;
+```
+
+One returned row means the import succeeded. No returned rows means the cloud calendar is already in use (or the schema wasn't initialized); don't remove the guard to force an overwrite. Verify the hosted doors match the local app before sharing the URL. The local save stays intact.
 
 ## Play
 
@@ -33,7 +72,7 @@ PORT=8765 python3 app.py
 python3 -m unittest discover -s tests -v
 ```
 
-When run directly, progress is stored in the project’s ignored `data/` directory unless you set `ADVENT_DATA_DIR`.
+When run directly in JSON mode, progress is stored in the project’s ignored `data/` directory unless you set `ADVENT_DATA_DIR`. For Supabase mode outside Docker, export the environment variables shown above; `python3 app.py` doesn't read `.env` automatically.
 
 ## GitHub
 
