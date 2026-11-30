@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from app import Calendar, make_server
+from app import BUDGETS, LEVELS, ROOT, Calendar, make_server
 
 
 class CalendarTest(unittest.TestCase):
@@ -72,8 +72,15 @@ class CalendarTest(unittest.TestCase):
 
     def test_activity_catalog(self):
         catalog = self.server.calendar.activities
-        self.assertGreaterEqual(len(catalog), 25)
-        self.assertGreaterEqual(len(self.server.calendar.matching(self.filters)), 4)
+        raw_deck = json.loads((ROOT / 'activities.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(raw_deck), 100)
+        self.assertEqual(len(catalog), len(raw_deck), 'Every activity needs a unique ID')
+        self.assertEqual(len({a['title'] for a in raw_deck}), len(raw_deck))
+        self.assertGreaterEqual(len(self.server.calendar.matching(self.filters)), 25)
         for activity in catalog.values():
             self.assertTrue(all(activity[k] for k in ('title', 'hint', 'description', 'child', 'parent')))
+            self.assertIn(activity['energy'], LEVELS)
+            self.assertIn(activity['budget'], BUDGETS)
+            self.assertTrue(0 < activity['minutes'] <= 60)
             self.assertIsInstance(activity['supplies'], list)
+            self.assertTrue(all(isinstance(item, str) and item for item in activity['supplies']))

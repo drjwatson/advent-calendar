@@ -127,29 +127,60 @@ function showDay(day) {
 
 async function punchOut(day) {
   const stage = document.createElement('div');
-  stage.className = 'punch-stage';
+  const door = $(`#day-${day}`);
+  stage.className = `punch-stage ${themes[(day - 1) % themes.length]}`;
+  if (day === 25) stage.classList.add('gold', 'punch-finale');
   stage.setAttribute('aria-hidden', 'true');
-  const art = $(`#day-${day}`).cloneNode(true);
-  art.removeAttribute('id');
-  art.removeAttribute('aria-current');
-  art.disabled = true;
-  art.tabIndex = -1;
-  stage.append(art);
-  const flash = document.createElement('span');
-  flash.className = 'punch-flash';
-  flash.textContent = '✧ ✦ ✧';
-  stage.append(flash);
+  stage.innerHTML = `<div class="punch-board"><div class="punch-well"></div>
+    <div class="punch-flap"><div class="punch-back"></div></div></div>`;
+  const boardFace = stage.querySelector('.punch-board');
+  const well = stage.querySelector('.punch-well');
+  const flap = stage.querySelector('.punch-flap');
+  well.append(door.querySelector('.door-inside').cloneNode(true));
+  const print = door.querySelector('.door-paper').cloneNode(true);
+  flap.append(print);
+  dialog.scrollTop = 0;
   $('.dialog-inner').append(stage);
+  const duration = 780;
+  const play = (element, frames) => element.animate(frames, {duration, fill: 'forwards'}).finished;
   try {
-    await Promise.all([
-      art.querySelector('.door-paper').animate([
-        {transform: 'none', opacity: 1},
-        {transform: 'scale(.88) rotate(-7deg)', opacity: 1, offset: .28},
-        {transform: 'translate(-55%, 50%) scale(.46) rotate(-33deg)', opacity: 0},
-      ], {duration: 470, easing: 'ease-in-out', fill: 'forwards'}).finished,
-      flash.animate([{transform: 'scale(.25)', opacity: 0}, {transform: 'scale(1.25)', opacity: 1, offset: .62},
-        {transform: 'scale(1.6)', opacity: 0}], {duration: 470}).finished,
-    ]);
+    // The bottom gives first; the top edge hinges inward until the last tabs tear.
+    const animations = [
+      play(boardFace, [
+        {transform: 'none'}, {transform: 'translateY(3px) scale(.985)', offset: .24},
+        {transform: 'translateY(-2px) scale(1.008)', offset: .36},
+        {transform: 'none', offset: .52}, {transform: 'none'},
+      ]),
+      play(flap, [
+        {transform: 'none', opacity: 1, easing: 'ease-in'},
+        {transform: 'translateZ(-4px) rotateX(-12deg) skewX(-2deg)', opacity: 1, offset: .23},
+        {transform: 'translateZ(-5px) rotateX(-69deg) rotateZ(-3deg)', opacity: 1, offset: .39, easing: 'ease-out'},
+        {transform: 'translate3d(-4px, 15px, -20px) rotateX(-102deg) rotateZ(-8deg)', opacity: 1, offset: .55, easing: 'ease-in'},
+        {transform: 'translate3d(-23px, 150px, -100px) rotateX(-153deg) rotateZ(-21deg)', opacity: 0, offset: .92},
+        {transform: 'translate3d(-23px, 150px, -100px) rotateX(-153deg) rotateZ(-21deg)', opacity: 0},
+      ]),
+      play(print, [
+        {filter: 'brightness(1)'}, {filter: 'brightness(.75)', offset: .25},
+        {filter: 'brightness(.88)', offset: .43}, {filter: 'brightness(.62)'},
+      ]),
+    ];
+    // Small fibers break loose from the side and bottom perforations, not from the center.
+    for (const [x, y, dx, dy] of [[6, 52, -16, 20], [5, 76, -20, 27], [21, 95, -9, 26],
+      [42, 95, -5, 36], [74, 95, 14, 32], [92, 82, 17, 23], [94, 55, 14, 24], [24, 5, -8, 17]]) {
+      const fiber = document.createElement('i');
+      fiber.className = 'punch-fiber';
+      fiber.style.left = `${x}%`;
+      fiber.style.top = `${y}%`;
+      boardFace.append(fiber);
+      const snap = y < 12 ? .52 : .31 + (100 - y) / 600;
+      animations.push(play(fiber, [
+        {opacity: 0, transform: 'none'}, {opacity: 0, transform: 'none', offset: snap},
+        {opacity: 1, transform: 'translateY(-3px) rotate(24deg)', offset: snap + .04, easing: 'ease-in'},
+        {opacity: 0, transform: `translate(${dx}px, ${dy}px) rotate(${dx * 8}deg)`, offset: .88},
+        {opacity: 0, transform: `translate(${dx}px, ${dy}px) rotate(${dx * 8}deg)`},
+      ]));
+    }
+    await Promise.allSettled(animations);
   } finally {
     stage.remove();
   }

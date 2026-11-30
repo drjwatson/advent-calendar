@@ -62,7 +62,7 @@ progress::-moz-progress-bar { background: #1b6b53; }
 .door-star { position: absolute; left: 12%; bottom: 12%; font-size: clamp(.55rem, 1.3vw, 1rem); opacity: .65; }
 .door-inside { display: grid; place-items: center; color: #fff5d2; background: repeating-conic-gradient(from 15deg at 76% 42%, #243e37 0 15deg, #28483e 15deg 30deg); }
 .door-inside svg { width: 42%; height: 52%; margin-left: 34%; }
-.opened .door-paper { transform: translate(-49%, 20%) rotate(-15deg); }
+.opened .door-paper { transform: translate(-49%, 20%) rotate(-15deg); border-right: 3px dashed #e3c18e; }
 .opened .door-number { left: auto; right: 15%; }
 .opened .door-art { opacity: .22; }
 .door-status { position: absolute; right: 4px; bottom: 4px; background: #fff0d4; color: #21463b; border-radius: 9px; padding: 2px 5px; font: 850 clamp(.5rem, 1.1vw, .68rem)/1.1 var(--sans); }
@@ -96,9 +96,27 @@ dialog::backdrop { background: #091d1bc9; backdrop-filter: blur(3px); }
 body:has(dialog[open]) { overflow: hidden; }
 .dialog-inner { position: relative; padding: clamp(16px, 5vw, 30px); }
 .punch-stage { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse, #f5ddb1, #fff3da 65%); }
-.punch-stage .door { width: min(56%, 210px); height: auto; aspect-ratio: 1.19; opacity: 1; cursor: default; transform: none; }
+.punch-board {
+  --torn-edge: polygon(0 0, 100% 0, 100% 13%, 99% 18%, 100% 23%, 99% 32%, 100% 39%, 99% 48%, 100% 58%, 99% 67%, 100% 76%, 99% 86%, 100% 94%, 99% 100%, 92% 99%, 86% 100%, 78% 98%, 70% 100%, 64% 99%, 56% 100%, 48% 98%, 41% 100%, 34% 99%, 26% 100%, 20% 98%, 14% 100%, 7% 99%, 1% 100%, 0 93%, 1% 85%, 0 77%, 1% 70%, 0 60%, 1% 51%, 0 42%, 1% 32%, 0 21%, 1% 13%);
+  position: relative; isolation: isolate; width: min(74%, 282px); aspect-ratio: 1.25; perspective: 460px;
+  border: 6px solid #a17a4d; border-radius: 11px;
+  background: repeating-linear-gradient(100deg, #5c3b292e 0 1px, transparent 1px 3px), linear-gradient(140deg, var(--paper-light), var(--paper));
+  box-shadow: 0 6px 0 #725438, 0 13px 25px #61452554;
+}
+.punch-well, .punch-flap { position: absolute; inset: 5%; }
+.punch-well { overflow: hidden; clip-path: var(--torn-edge); background: repeating-linear-gradient(95deg, #d3ae77 0 2px, #947048 2px 3px, #ebca96 3px 5px); }
+.punch-well .door-inside { inset: 4px; background: radial-gradient(ellipse at 50% 72%, #325a46, #122b26 74%); box-shadow: inset 0 8px 20px 5px #101916; }
+.punch-well svg { margin-left: 0; width: 37%; opacity: .86; }
+.punch-flap { transform-origin: 50% 0; transform-style: preserve-3d; }
+.punch-flap .door-paper, .punch-back { position: absolute; inset: 0; clip-path: var(--torn-edge); backface-visibility: hidden; }
+.punch-flap .door-paper { border: 1px dashed #382e258f; transition: none; }
+.punch-flap .door-paper::after { inset: 0; opacity: .6; border-color: #ffe4ae; border-radius: 0; }
+.punch-flap .door-paper::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #fce8a711 0 1px, transparent 1px 4px); box-shadow: inset 0 -4px #68452a36; }
+.punch-back { transform: rotateX(180deg); background: repeating-linear-gradient(93deg, #6a452d26 0 1px, transparent 1px 4px), linear-gradient(#966b43, #d8ae76 75%, #e5c18e); border: 2px solid #ebca96; }
 .punch-stage .door-number { font-size: clamp(2rem, 8vw, 3.6rem); }
-.punch-flash { position: absolute; color: #ffdf89; text-shadow: 0 2px 3px #633c32; font-size: clamp(1.3rem, 6vw, 2.5rem); pointer-events: none; }
+.punch-finale .door-paper { background: repeating-linear-gradient(125deg, transparent 0 18px, #fff5ca3b 18px 28px), radial-gradient(ellipse at right, var(--paper-light), var(--paper)); }
+.punch-fiber { position: absolute; width: 5px; height: 2px; background: #d1aa72; box-shadow: 0 1px 1px #624629; pointer-events: none; opacity: 0; }
+.punch-fiber:nth-child(odd) { width: 3px; background: #f3d6a6; }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; color: #93373d; }
 .close { color: #67282c; background: #f5dbbb; display: grid; place-items: center; font-size: 1.5rem; width: 44px; height: 44px; line-height: 1; border: 1px solid #c6a287; border-radius: 50%; }
 .dialog-inner h2 { font: 800 clamp(1.9rem, 6vw, 3.05rem)/1 var(--serif); margin: 0 0 8px; letter-spacing: -.045em; }
