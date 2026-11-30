@@ -80,7 +80,7 @@ class Calendar:
                 filters = {k: body[k] for k in ('minutes', 'energy', 'budget')}
                 entry = {'filters': filters, 'seen': [], 'locked': False}
             elif not entry:
-                raise Problem(409, 'Punch out this door first.')
+                raise Problem(409, 'Preview an activity for this door first.')
             elif action == 'reroll' and (entry['locked'] or len(entry['seen']) > MAX_REROLLS):
                 raise Problem(409, 'This door cannot be rerolled.')
             # The remaining count identifies the current draw without revealing its activity ID.

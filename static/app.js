@@ -57,10 +57,11 @@ function renderBoard() {
   for (let day = 1; day <= 25; day++) {
     const entry = days[day];
     const button = $(`#day-${day}`);
-    if (entry?.locked) locked++;
-    const state = entry?.locked ? 'Plan locked' : entry ? 'Opened' : day === today ? 'Today' : day === 25 ? 'Christmas Day' : '';
-    button.classList.toggle('opened', Boolean(entry));
-    button.classList.toggle('locked', Boolean(entry?.locked));
+    const isLocked = Boolean(entry?.locked);
+    if (isLocked) locked++;
+    const state = isLocked ? 'Plan locked' : day === today ? 'Today' : entry ? 'Preview ready' : day === 25 ? 'Christmas Day' : '';
+    button.classList.toggle('opened', isLocked);
+    button.classList.toggle('locked', isLocked);
     button.querySelector('.door-status').textContent = state;
     button.setAttribute('aria-label', `December ${day}${state ? `, ${state}` : ', unopened'}`);
   }
@@ -77,13 +78,13 @@ function choices(name, legend, values, defaultValue) {
 function renderSetup() {
   $('#door-tag').textContent = `✦  December ${dayNumber(selected)}  /  Sealed`;
   content.innerHTML = `<h2 id="dialog-title" tabindex="-1">Set the scene.</h2>
-    <p class="dialog-lede">Choose what fits your day, then punch out the door for a surprise.</p>
+    <p class="dialog-lede">Choose what fits your day to get a clue. The door stays sealed until you lock in a plan.</p>
     <form id="setup">
       ${choices('minutes', 'How much time?', [['30', durationLabel(30)], ['60', durationLabel(60)]], '60')}
       ${choices('budget', 'Budget limit', [['free', 'Free'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'medium')}
       ${choices('energy', 'Energy limit', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'high')}
       <p class="small-note">These are maximums. A quicker, cheaper, or calmer activity can still be picked.</p>
-      <button class="primary punch" type="submit">✦ &nbsp; Punch out the door</button>
+      <button class="primary full-width" type="submit">✦ &nbsp; Preview activity</button>
     </form>`;
   $('#setup').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -104,7 +105,7 @@ function renderActivity(entry) {
   if (!locked) {
     const noReroll = rerollsLeft === 0 || !hasAlternatives;
     content.innerHTML = `<h2 id="dialog-title" tabindex="-1">A little sneak peek.</h2>${clue}
-      <p class="dialog-lede">Like the clue? Lock it in to reveal your activity. You won’t be able to reroll after that.</p>
+      <p class="dialog-lede">Like the clue? Lock it in to punch out the door and reveal your activity. You won’t be able to reroll after that.</p>
       <div class="actions"><button id="reroll" class="secondary" type="button" ${noReroll ? 'disabled' : ''}>↻ &nbsp; Reroll (${rerollsLeft} left)</button>
       <button id="lock" class="primary" type="button">✓ &nbsp; Lock it in</button></div>
       ${noReroll ? `<p class="small-note">${rerollsLeft ? 'No other activities fit these limits.' : 'You’ve used all three rerolls.'}</p>` : ''}`;
@@ -206,7 +207,7 @@ async function act(action, body) {
   try {
     const entry = await api(`/api/days/${day}/${action}`, body);
     days[day] = entry;
-    if (action === 'open' && !reducedMotion.matches) await punchOut(day);
+    if (action === 'lock' && entry.locked && !reducedMotion.matches) await punchOut(day);
     renderBoard();
     renderActivity(entry);
     if (!reducedMotion.matches) {

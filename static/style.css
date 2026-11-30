@@ -131,7 +131,7 @@ legend, .dialog-inner h3 { font-weight: 850; font-size: .94rem; padding: 0; marg
 .secondary { border: 1px solid #ad956a; background: #f9e5b9; color: #2a493c; }
 .secondary:hover:not(:disabled), .close:hover:not(:disabled) { background: #ffdda0; }
 button:disabled { opacity: .55; }
-.punch { width: 100%; }
+.full-width { width: 100%; }
 .small-note { margin: 10px 0 12px; color: #624f3e; font-size: .8rem; }
 .preview { color: #fff4d7; background: #245847; border-radius: 13px; padding: 11px 14px; margin-bottom: 16px; }
 .preview .eyebrow { margin: 0; color: #ffdb8f; }
