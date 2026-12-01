@@ -63,6 +63,10 @@ One returned row means the import succeeded. No returned rows means the cloud ca
 
 There are 100 activities in `activities.json`, designed for a teen and parents, with optional ways for a younger sibling to join. Most are free or use everyday supplies. Medium and high budgets also include store challenges and event ideas; check travel time, availability, and the total cost before heading out. To change the deck, edit that file and rebuild. Saved doors reference activity IDs, so editing a card also changes what existing doors assigned to that ID display. Docker saves progress as `progress.json` inside the `advent-progress` volume, not in Git. Use one running server per data volume.
 
+### Browse the activity catalog
+
+Open `/test` on the same site (for example, `http://localhost:8765/test` with Docker). Sort the full deck by title, duration, energy, budget, or whether supplies are needed, in either direction. Expand any activity to view its clue, instructions, supplies, and missions. This page contains spoilers but does not change saved progress. It uses the same sign-in as the calendar when a password is configured.
+
 ## Run and test without Docker
 
 Requires Python 3.10 or newer. No dependencies to install.

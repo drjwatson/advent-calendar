@@ -49,14 +49,22 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class ConfigurationError(ValueError):
+    """A configuration failure with a message safe for server logs."""
+
+
 class SupabaseStore:
     def __init__(self, url, key):
-        origin = urlsplit(url)
+        url_error = 'SUPABASE_URL must be an HTTPS project origin.'
+        try:
+            origin = urlsplit(url)
+        except ValueError:
+            raise ConfigurationError(url_error) from None
         if (origin.scheme != 'https' or not origin.hostname or origin.username or origin.password
                 or origin.path not in ('', '/') or origin.query or origin.fragment):
-            raise ValueError('SUPABASE_URL must be an HTTPS project origin.')
+            raise ConfigurationError(url_error)
         if not key.startswith('sb_secret_'):
-            raise ValueError('SUPABASE_SECRET_KEY must be a server-side Supabase secret key.')
+            raise ConfigurationError('SUPABASE_SECRET_KEY must start with sb_secret_.')
         self.url = url.rstrip('/') + '/rest/v1/advent_progress?id=eq.1'
         self.headers = {'apikey': key, 'Accept': 'application/json', 'Cache-Control': 'no-cache'}
         self.opener = build_opener(NoRedirect())

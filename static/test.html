@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#112e2c">
+  <title>Activity Catalog · The Merry Little Countdown</title>
+  <link rel="icon" href="/icons.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <h1>Activity <em>Catalog</em></h1>
+      <p class="intro">This page contains spoilers. Browsing won’t change your calendar progress.</p>
+    </header>
+    <section class="calendar" aria-label="Browse activities">
+      <a class="catalog-back" href="/">← Back to the calendar</a>
+      <form class="catalog-controls" action="/test" method="get">
+        <label>Sort by <select name="sort">{options}</select></label>
+        <label>Order <select name="order">
+          <option value="asc"{asc}>Ascending</option>
+          <option value="desc"{desc}>Descending</option>
+        </select></label>
+        <button class="secondary" type="submit">Sort activities</button>
+      </form>
+      <p class="sequence-note">{count} activities · Sorted by {sort_label} ({order_label}). Select a title to see details.</p>
+      <ul class="catalog-list">{cards}</ul>
+    </section>
+  </main>
+</body>
+</html>

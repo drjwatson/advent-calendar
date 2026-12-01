@@ -1,7 +1,9 @@
 import json
+import re
 import tempfile
 import threading
 import unittest
+from html import unescape
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -174,3 +176,30 @@ class CalendarTest(unittest.TestCase):
             self.assertTrue(0 < activity['minutes'] <= 120)
             self.assertIsInstance(activity['supplies'], list)
             self.assertTrue(all(isinstance(item, str) and item for item in activity['supplies']))
+
+    def test_catalog_route_sorts_the_full_deck_without_changing_progress(self):
+        preview = self.call('/api/days/1/open', self.filters)
+        activities = self.server.calendar.activities
+        by_title = {a['title']: a for a in activities.values()}
+        sort_keys = {'title': str.casefold, 'minutes': lambda t: by_title[t]['minutes'],
+                     'energy': lambda t: LEVELS.index(by_title[t]['energy']),
+                     'budget': lambda t: BUDGETS.index(by_title[t]['budget']),
+                     'supplies': lambda t: bool(by_title[t]['supplies'])}
+
+        def titles(path):
+            with urlopen(self.base + path, timeout=3) as response:
+                self.assertEqual(response.headers.get_content_type(), 'text/html')
+                self.assertEqual(response.headers['X-Robots-Tag'], 'noindex')
+                page = response.read().decode('utf-8')
+            self.assertIn('Secret missions', page)
+            return [unescape(title) for title in re.findall(r'<span class="catalog-title">(.*?)</span>', page)]
+
+        alphabetic = sorted(by_title, key=str.casefold)
+        self.assertEqual(titles('/test'), alphabetic)
+        self.assertEqual(titles('/test/?sort=unknown&order=unknown'), alphabetic)
+        for sort, key in sort_keys.items():
+            for order in ('asc', 'desc'):
+                with self.subTest(sort=sort, order=order):
+                    self.assertEqual(titles(f'/test?sort={sort}&order={order}'),
+                                     sorted(alphabetic, key=key, reverse=order == 'desc'))
+        self.assertEqual(self.call('/api/days'), {'1': preview})

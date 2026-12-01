@@ -7,12 +7,13 @@ import os
 import random
 import re
 from functools import lru_cache
+from html import escape
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from storage import JsonStore, StorageError, SupabaseStore
+from storage import ConfigurationError, JsonStore, StorageError, SupabaseStore
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = ('low', 'medium', 'high')
@@ -22,6 +23,13 @@ MAX_REROLLS = 3
 LAST_DAY = 25
 ASSETS = {'/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
           '/app.js': ('app.js', 'text/javascript'), '/icons.svg': ('icons.svg', 'image/svg+xml')}
+CATALOG_SORTS = {
+    'title': ('Title', lambda a: a['title'].casefold()),
+    'minutes': ('Duration', lambda a: a['minutes']),
+    'energy': ('Energy', lambda a: LEVELS.index(a['energy'])),
+    'budget': ('Budget', lambda a: BUDGETS.index(a['budget'])),
+    'supplies': ('Supplies needed', lambda a: bool(a['supplies'])),
+}
 
 
 class Problem(Exception):
@@ -122,9 +130,54 @@ def response(status, data, kind='application/json', extra=()):
                     *extra], data
 
 
-def dispatch(calendar, method, path, content_type, content_length, stream):
+def catalog_page(activities, query):
+    params = parse_qs(query)
+    sort = params.get('sort', ['title'])[0]
+    if sort not in CATALOG_SORTS:
+        sort = 'title'
+    descending = params.get('order', ['asc'])[0] == 'desc'
+    # Keep matching values in alphabetical order regardless of sort direction.
+    ordered = sorted(activities, key=CATALOG_SORTS['title'][1])
+    ordered.sort(key=CATALOG_SORTS[sort][1], reverse=descending)
+
+    options = ''.join(f'<option value="{key}"{" selected" if key == sort else ""}>{label}</option>'
+                      for key, (label, _) in CATALOG_SORTS.items())
+    cards = []
+    for activity in ordered:
+        supplies = ''.join(f'<li>{escape(item)}</li>' for item in activity['supplies'])
+        supplies = f'<ul>{supplies}</ul>' if supplies else '<p>None</p>'
+        cards.append(f'''<li class="catalog-card">
+          <details>
+            <summary><span class="catalog-title">{escape(activity['title'])}</span>
+              <span class="catalog-meta">{activity['minutes']} min · {escape(activity['energy'].title())} energy ·
+                {'Free' if activity['budget'] == 'free' else escape(activity['budget'].title()) + ' budget'} ·
+                {'Supplies needed' if activity['supplies'] else 'No supplies'}</span></summary>
+            <div class="catalog-details">
+              <p><strong>Clue:</strong> {escape(activity['hint'])}</p>
+              <p>{escape(activity['description'])}</p>
+              <section class="supplies"><h2>What you’ll need</h2>{supplies}</section>
+              <details class="mission-card"><summary>Secret missions</summary>
+                <p><strong>Grown-ups:</strong> {escape(activity['parent'])}</p>
+                <p><strong>Callie:</strong> {escape(activity['child'])}</p>
+              </details>
+            </div>
+          </details>
+        </li>''')
+
+    template = (ROOT / 'static' / 'test.html').read_text(encoding='utf-8')
+    return template.format(options=options, asc='' if descending else ' selected',
+                           desc=' selected' if descending else '', count=len(ordered),
+                           sort_label=CATALOG_SORTS[sort][0].lower(),
+                           order_label='descending' if descending else 'ascending',
+                           cards='\n'.join(cards)).encode('utf-8')
+
+
+def dispatch(calendar, method, path, content_type, content_length, stream, query=''):
     try:
         if method in ('GET', 'HEAD'):
+            if path in ('/test', '/test/'):
+                return response(200, catalog_page(calendar.activities.values(), query), 'text/html',
+                                extra=(('X-Robots-Tag', 'noindex'),))
             if path == '/api/days':
                 return response(200, calendar.snapshot())
             if path == '/api/availability':
@@ -161,19 +214,19 @@ def dispatch(calendar, method, path, content_type, content_length, stream):
 def configured_calendar(data_dir, *, hosted=False):
     mode = os.environ.get('ADVENT_STORAGE', 'json')
     if hosted and mode != 'supabase':
-        raise ValueError('Hosted mode requires ADVENT_STORAGE=supabase.')
+        raise ConfigurationError('Hosted mode requires ADVENT_STORAGE=supabase.')
     if mode == 'json':
         return Calendar(data_dir)
     if mode == 'supabase':
         return Calendar(data_dir, store=SupabaseStore(os.environ.get('SUPABASE_URL', ''),
                                                        os.environ.get('SUPABASE_SECRET_KEY', '')))
-    raise ValueError('ADVENT_STORAGE must be json or supabase.')
+    raise ConfigurationError('ADVENT_STORAGE must be json or supabase.')
 
 
 def configured_password(*, required=False):
     password = os.environ.get('ADVENT_PASSWORD', '')
     if (required or password) and (len(password) < 20 or not password.isascii()):
-        raise ValueError('ADVENT_PASSWORD must contain at least 20 ASCII characters.')
+        raise ConfigurationError('ADVENT_PASSWORD must contain at least 20 ASCII characters.')
     return password.encode('ascii')
 
 
@@ -192,7 +245,13 @@ def authorized_request(calendar, password, authorization, *request):
 
 @lru_cache(maxsize=1)
 def hosted_config():
-    return configured_calendar(None, hosted=True), configured_password(required=True)
+    try:
+        calendar = configured_calendar(None, hosted=True)
+    except ConfigurationError:
+        raise
+    except (OSError, ValueError):
+        raise ConfigurationError('Could not initialize calendar data. Check that activities.json is bundled and valid.') from None
+    return calendar, configured_password(required=True)
 
 
 def app(environ, start_response):
@@ -200,23 +259,25 @@ def app(environ, start_response):
     method = environ['REQUEST_METHOD']
     try:
         calendar, password = hosted_config()
-    except (OSError, ValueError):
-        logging.warning('Hosted Advent configuration is missing or invalid.')
+    except ConfigurationError as error:
+        logging.warning('Hosted Advent configuration: %s', error)
         status, headers, data = response(503, {'error': 'Calendar hosting is not configured.'})
     else:
         status, headers, data = authorized_request(
             calendar, password, environ.get('HTTP_AUTHORIZATION', ''), method, environ.get('PATH_INFO', '/'),
-            environ.get('CONTENT_TYPE', ''), environ.get('CONTENT_LENGTH', ''), environ['wsgi.input'])
+            environ.get('CONTENT_TYPE', ''), environ.get('CONTENT_LENGTH', ''), environ['wsgi.input'],
+            environ.get('QUERY_STRING', ''))
     start_response(f'{status} {HTTPStatus(status).phrase}', headers)
     return [data if method != 'HEAD' else b'']
 
 
 class Handler(BaseHTTPRequestHandler):
     def handle_calendar(self):
+        url = urlsplit(self.path)
         status, headers, data = authorized_request(
             self.server.calendar, self.server.password, self.headers.get('Authorization', ''),
-            self.command, urlsplit(self.path).path, self.headers.get('Content-Type', ''),
-            self.headers.get('Content-Length', ''), self.rfile)
+            self.command, url.path, self.headers.get('Content-Type', ''),
+            self.headers.get('Content-Length', ''), self.rfile, url.query)
         self.send_response(status)
         for name, value in headers:
             self.send_header(name, value)

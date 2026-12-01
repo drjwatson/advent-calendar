@@ -63,6 +63,7 @@ class HostedTest(unittest.TestCase):
         self.api = FakeDataApi()
 
     def call(self, path, body=None, password=PASSWORD):
+        path, _, query = path.partition('?')
         raw = json.dumps(body).encode() if body is not None else b''
         environ = {'SCRIPT_NAME': '', 'PATH_INFO': path, 'REQUEST_METHOD': 'GET' if body is None else 'POST',
                    'CONTENT_LENGTH': str(len(raw)), 'CONTENT_TYPE': 'application/json',
@@ -71,7 +72,7 @@ class HostedTest(unittest.TestCase):
                    'wsgi.input': io.BytesIO(raw), 'wsgi.url_scheme': 'https', 'wsgi.version': (1, 0),
                    'wsgi.errors': io.StringIO(), 'wsgi.multithread': False, 'wsgi.multiprocess': False,
                    'wsgi.run_once': False, 'SERVER_NAME': 'example.test', 'SERVER_PORT': '443',
-                   'SERVER_PROTOCOL': 'HTTP/1.1', 'QUERY_STRING': ''}
+                    'SERVER_PROTOCOL': 'HTTP/1.1', 'QUERY_STRING': query}
 
         def start_response(status, headers, exc_info=None):
             meta.update(status=int(status.split()[0]), headers=dict(headers))
@@ -86,7 +87,7 @@ class HostedTest(unittest.TestCase):
 
     def test_hosted_routes_auth_and_persistence_across_instances(self):
         with patch.dict('os.environ', CONFIG, clear=True), patch('storage.build_opener', return_value=self.api):
-            for route, body in (('/', None), ('/api/days', None), ('/api/days/1/open', FILTERS)):
+            for route, body in (('/', None), ('/test', None), ('/api/days', None), ('/api/days/1/open', FILTERS)):
                 status, headers, _ = self.call(route, body, password=None)
                 self.assertEqual(status, 401)
                 self.assertIn('WWW-Authenticate', headers)
@@ -106,10 +107,35 @@ class HostedTest(unittest.TestCase):
             self.assertIn('activity', json.loads(raw))
             self.assertEqual(self.call('/api/days/2/open', FILTERS)[0], 200)
 
+    def test_hosted_catalog_uses_query_string_without_accessing_progress(self):
+        with patch.dict('os.environ', CONFIG, clear=True), patch('storage.build_opener', return_value=self.api), \
+                patch.object(self.api, 'open', side_effect=AssertionError('Catalog must not access progress')):
+            status, _, raw = self.call('/test?sort=budget&order=desc')
+            self.assertEqual(status, 200)
+            self.assertIn(b'Sorted by budget (descending)', raw)
+            self.assertIn(b'<option value="budget" selected>', raw)
+
     def test_hosted_config_fails_closed(self):
-        for config in ({}, {**CONFIG, 'ADVENT_PASSWORD': ''}, {**CONFIG, 'SUPABASE_SECRET_KEY': 'sb_publishable_test'}):
-            with self.subTest(config=config), patch.dict('os.environ', config, clear=True):
+        cases = {'ADVENT_STORAGE': 'json', 'ADVENT_PASSWORD': '',
+                 'SUPABASE_URL': 'https://[bad-host-secret]', 'SUPABASE_SECRET_KEY': 'sb_publishable_test'}
+        for name, value in cases.items():
+            with self.subTest(name=name), patch.dict('os.environ', {**CONFIG, name: value}, clear=True):
+                with self.assertLogs(level='WARNING') as logs:
+                    status, _, raw = self.call('/')
+                self.assertEqual(status, 503)
+                self.assertEqual(json.loads(raw), {'error': 'Calendar hosting is not configured.'})
+                output = '\n'.join(logs.output)
+                self.assertIn(name, output)
+                for secret in (PASSWORD, CONFIG['SUPABASE_SECRET_KEY'], 'bad-host-secret', 'sb_publishable_test'):
+                    self.assertNotIn(secret, output)
+
+    def test_hosted_config_logs_missing_deck_without_exposing_paths(self):
+        with patch.dict('os.environ', CONFIG, clear=True), \
+                patch('app.Path.read_text', side_effect=FileNotFoundError('private-build-path')):
+            with self.assertLogs(level='WARNING') as logs:
                 self.assertEqual(self.call('/')[0], 503)
+        self.assertIn('activities.json', logs.output[0])
+        self.assertNotIn('private-build-path', logs.output[0])
 
     def test_concurrent_rerolls_and_lock_cannot_overwrite_newer_progress(self):
         first = Calendar(None, store=self.api.store())
