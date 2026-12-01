@@ -27,7 +27,7 @@ No accounts, secrets, or internet access are needed to run the calendar with its
    | `ADVENT_STORAGE` | `supabase` |
    | `SUPABASE_URL` | Your project's HTTPS URL, such as `https://your-project.supabase.co` |
    | `SUPABASE_SECRET_KEY` | The project's server-side `sb_secret_…` key (not a publishable key) |
-   | `ADVENT_PASSWORD` | A unique, randomly generated password of at least 20 ASCII characters; `openssl rand -hex 24` is one option |
+   | `ADVENT_PASSWORD` | A non-empty password. A unique, randomly generated password is recommended; `openssl rand -hex 24` is one option. |
 
 4. Deploy and open the HTTPS URL. Sign in with username `family` and `ADVENT_PASSWORD`. This is one shared login; family members don't need Supabase accounts. Keep both secrets server-side and out of source control. The hosted app refuses to serve requests if its storage or password configuration is missing. If using Vercel's own deployment protection too, it is an additional sign-in layer.
 

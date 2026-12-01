@@ -115,6 +115,15 @@ class HostedTest(unittest.TestCase):
             self.assertIn(b'Sorted by budget (descending)', raw)
             self.assertIn(b'<option value="budget" selected>', raw)
 
+    def test_hosted_sign_in_accepts_short_and_unicode_passwords(self):
+        for password in ('x', 'café🔔'):
+            with self.subTest(ascii=password.isascii()), \
+                    patch.dict('os.environ', {**CONFIG, 'ADVENT_PASSWORD': password}, clear=True):
+                hosted_config.cache_clear()
+                self.assertEqual(self.call('/test', password=None)[0], 401)
+                self.assertEqual(self.call('/test', password='wrong')[0], 401)
+                self.assertEqual(self.call('/test', password=password)[0], 200)
+
     def test_hosted_config_fails_closed(self):
         cases = {'ADVENT_STORAGE': 'json', 'ADVENT_PASSWORD': '',
                  'SUPABASE_URL': 'https://[bad-host-secret]', 'SUPABASE_SECRET_KEY': 'sb_publishable_test'}

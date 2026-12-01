@@ -225,9 +225,9 @@ def configured_calendar(data_dir, *, hosted=False):
 
 def configured_password(*, required=False):
     password = os.environ.get('ADVENT_PASSWORD', '')
-    if (required or password) and (len(password) < 20 or not password.isascii()):
-        raise ConfigurationError('ADVENT_PASSWORD must contain at least 20 ASCII characters.')
-    return password.encode('ascii')
+    if required and not password:
+        raise ConfigurationError('ADVENT_PASSWORD must be set and non-empty.')
+    return password.encode('utf-8')
 
 
 def authorized_request(calendar, password, authorization, *request):
